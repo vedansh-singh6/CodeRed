@@ -1,0 +1,17 @@
+{
+  "program": "FEECALC",
+  "inputs": ["amount"],
+  "outputs": ["fee"],
+  "cases": [
+    { "id": "T-01", "input": ["0.00"] },
+    { "id": "T-02", "input": ["999.99"], "note": "boundary: just below 1000" },
+    { "id": "T-03", "input": ["1000.00"], "note": "boundary: equal to 1000" },
+    { "id": "T-04", "input": ["1234.56"], "note": "rounding: 14.81472" },
+    { "id": "T-05", "input": ["1041.25"], "note": "rounding: exact half 12.495" },
+    { "id": "T-06", "input": ["49999.99"], "note": "boundary: just below 50000" },
+    { "id": "T-07", "input": ["50000.00"], "note": "boundary: equal to 50000" },
+    { "id": "T-08", "input": ["62500.00"], "note": "boundary: fee exactly at cap" },
+    { "id": "T-09", "input": ["62500.01"], "note": "boundary: fee just over cap" },
+    { "id": "T-10", "input": ["1000000.00"], "note": "capped" }
+  ]
+}

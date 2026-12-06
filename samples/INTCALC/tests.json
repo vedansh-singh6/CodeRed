@@ -1,0 +1,17 @@
+{
+  "program": "INTCALC",
+  "inputs": ["balance", "rate"],
+  "outputs": ["interest"],
+  "cases": [
+    { "id": "T-01", "input": ["50000.00", "0.035"] },
+    { "id": "T-02", "input": ["100000.00", "0.035"], "note": "boundary: equal to threshold" },
+    { "id": "T-03", "input": ["100000.01", "0.035"], "note": "boundary: just above threshold" },
+    { "id": "T-04", "input": ["99999.99", "0.035"], "note": "boundary: just below threshold" },
+    { "id": "T-05", "input": ["250000.00", "0.035"] },
+    { "id": "T-06", "input": ["0.00", "0.035"], "note": "zero balance" },
+    { "id": "T-07", "input": ["12345.67", "0.0275"], "note": "truncation vs rounding" },
+    { "id": "T-08", "input": ["999999999.99", "0.05"], "note": "max balance for PIC 9(9)V99" },
+    { "id": "T-09", "input": ["1.00", "0.000001"], "note": "result below one cent" },
+    { "id": "T-10", "input": ["150000.55", "0.0425"] }
+  ]
+}

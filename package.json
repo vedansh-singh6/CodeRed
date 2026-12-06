@@ -1,0 +1,12 @@
+{
+  "name": "legacylift-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LegacyLift AI: verified COBOL to Java modernization (CODERED'26, Niveus PS01)",
+  "scripts": {
+    "verify": "node harness/verify.js",
+    "verify:all": "node harness/verify.js samples/INTCALC && node harness/verify.js samples/FEECALC && node harness/verify.js samples/PAYCALC",
+    "demo:bug": "node harness/verify.js samples/INTCALC --java samples/INTCALC/buggy/Main.java"
+  },
+  "engines": { "node": ">=18" }
+}

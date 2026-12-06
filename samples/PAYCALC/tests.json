@@ -1,0 +1,17 @@
+{
+  "program": "PAYCALC",
+  "inputs": ["hours", "rate"],
+  "outputs": ["gross", "tax", "net"],
+  "cases": [
+    { "id": "T-01", "input": ["0", "25.00"] },
+    { "id": "T-02", "input": ["20", "25.00"], "note": "gross exactly 500" },
+    { "id": "T-03", "input": ["20.04", "25.00"], "note": "just above 500" },
+    { "id": "T-04", "input": ["40", "25.00"], "note": "boundary: 40 hours" },
+    { "id": "T-05", "input": ["40.01", "25.00"], "note": "boundary: just over 40 hours" },
+    { "id": "T-06", "input": ["40", "50.00"], "note": "gross exactly 2000" },
+    { "id": "T-07", "input": ["45.5", "47.33"], "note": "overtime and top band" },
+    { "id": "T-08", "input": ["37.25", "13.37"], "note": "truncation in gross" },
+    { "id": "T-09", "input": ["60", "99.99"] },
+    { "id": "T-10", "input": ["12.75", "8.85"] }
+  ]
+}
