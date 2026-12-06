@@ -1,14 +1,11 @@
 # LegacyLift AI website
 
-Static site for the CODERED'26 entry. No build step, no dependencies.
+- `index.html`, `styles.css`, `script.js`: the overview page. Its pipeline panel is an animated illustration and is labelled as one.
+- `app.html`, `app.css`, `app.js`: the workspace. It calls the real API in `server/index.js`.
 
-Open `index.html` in a browser, or serve the folder:
+Serve both with the local server from the repo root (no install step):
 
-    npx serve .        # or: python -m http.server 8000
+    npm start          # http://localhost:3000 and http://localhost:3000/app
 
-- `index.html`: content
-- `styles.css`: dark design and CSS animations (rising card stack, flowing wires, glow)
-- `script.js`: scroll reveals, word-by-word headings, pipeline simulation, report, live INTCALC demo
-
-Fonts load from Google Fonts; offline it falls back to system fonts.
-Animations respect the "reduce motion" setting.
+Opening `index.html` straight from disk still works for the overview, but the workspace needs the server.
+Fonts load from Google Fonts; offline they fall back to system fonts. Animations respect "reduce motion".
