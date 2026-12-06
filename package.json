@@ -6,7 +6,12 @@
   "scripts": {
     "verify": "node harness/verify.js",
     "verify:all": "node harness/verify.js samples/INTCALC && node harness/verify.js samples/FEECALC && node harness/verify.js samples/PAYCALC",
-    "demo:bug": "node harness/verify.js samples/INTCALC --java samples/INTCALC/buggy/Main.java"
+    "demo:bug": "node harness/verify.js samples/INTCALC --java samples/INTCALC/buggy/Main.java",
+    "convert": "node harness/convert.js",
+    "convert:fix": "node harness/convert.js samples/INTCALC --fix",
+    "test": "node --test test/harness.test.js"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

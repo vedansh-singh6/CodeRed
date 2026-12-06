@@ -158,4 +158,4 @@ if (require.main === module) {
   process.exit(report.summary.failed + report.summary.unverified > 0 ? 1 : 0);
 }
 
-module.exports = { verify, canonical };
+module.exports = { verify, canonical, compileJava, printReport };

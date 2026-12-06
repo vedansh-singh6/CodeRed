@@ -3,3 +3,4 @@ node_modules/
 *.class
 *.exe
 reports/
+generated/*/20*

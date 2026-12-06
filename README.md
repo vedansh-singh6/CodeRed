@@ -12,8 +12,8 @@ LegacyLift AI converts a COBOL program to Java, then proves the Java behaves the
 | --- | --- |
 | Sample COBOL programs (3) with hand-written Java twins | Done, all tests pass |
 | Verification harness (compile, run both, diff) | Done |
-| Gemini COBOL to Java conversion | Next |
-| Mismatch-driven correction loop | Planned |
+| Gemini COBOL to Java conversion with javac check | Done, tested with a mocked Gemini; needs a real key to run live |
+| Mismatch-driven correction loop | Done, same as above |
 | Business rule extraction with line references | Planned |
 | Web UI (React + Monaco) | Planned |
 
@@ -37,10 +37,34 @@ node harness/verify.js samples/INTCALC --java path/to/Main.java --json report.js
 
 `npm run demo:bug` shows the core idea. The wrong translation rounds HALF_UP where COBOL truncates. It looks correct and passes 7 of 10 tests, but the harness catches 3 failures, for example `12345.67 @ 2.75%`: COBOL `339.50`, Java `339.51`.
 
+## Gemini conversion
+
+Set your key once (free at https://aistudio.google.com/apikey). Either copy `.env.example` to `.env` and fill it in, or in PowerShell:
+
+```
+[Environment]::SetEnvironmentVariable('GEMINI_API_KEY','<your-key>','User')
+```
+
+Then open a new terminal and run:
+
+```
+npm run convert -- samples/FEECALC          # convert, compile-check, verify
+npm run convert -- samples/INTCALC --fix    # also send mismatches back to Gemini until all tests pass (max 3 rounds)
+npm run convert -- samples/INTCALC --cached # re-verify the last saved translation, no API call (demo safety net)
+npm test                                    # offline tests, Gemini mocked
+```
+
+The model defaults to `gemini-3.8-flash`. Set `GEMINI_MODEL` to change it, for example to `gemini-3.5-flash-lite` if you hit free-tier rate limits. Every attempt (prompt round, Java file, compile log, verification result) is saved under `generated/<PROGRAM>/`.
+
+The prompt only states the I/O contract. It gives Gemini no hints about COBOL rounding rules, so any semantic mistake has to be caught by execution, which is the point of the project.
+
 ## Layout
 
 ```
 harness/verify.js        compile COBOL + Java, run both on each test, compare outputs
+harness/convert.js       Gemini COBOL -> Java, javac check, verify, correction loop
+harness/gemini.js        minimal Gemini REST client (reads GEMINI_API_KEY)
+test/                    offline tests (node --test), Gemini mocked
 samples/<PROGRAM>/
   <PROGRAM>.cbl          legacy source (the oracle)
   Main.java              reference Java translation
