@@ -28,6 +28,8 @@ Rules:
 - Only use the Java standard library.
 Reply with a single \`\`\`java code block and nothing else.`;
 
+module.exports = { SYSTEM, extractJava, failureFeedback };
+
 function extractJava(text) {
   const m = text.match(/```(?:java)?\s*\n([\s\S]*?)```/);
   return (m ? m[1] : text).trim() + '\n';
@@ -138,7 +140,9 @@ async function main() {
   process.exit(ok ? 0 : 1);
 }
 
-main().catch((e) => {
-  console.error(`error: ${e.message}`);
-  process.exit(2);
-});
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(`error: ${e.message}`);
+    process.exit(2);
+  });
+}

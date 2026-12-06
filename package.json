@@ -4,12 +4,13 @@
   "private": true,
   "description": "LegacyLift AI: verified COBOL to Java modernization (CODERED'26, Niveus PS01)",
   "scripts": {
+    "start": "node server/index.js",
     "verify": "node harness/verify.js",
     "verify:all": "node harness/verify.js samples/INTCALC && node harness/verify.js samples/FEECALC && node harness/verify.js samples/PAYCALC",
     "demo:bug": "node harness/verify.js samples/INTCALC --java samples/INTCALC/buggy/Main.java",
     "convert": "node harness/convert.js",
     "convert:fix": "node harness/convert.js samples/INTCALC --fix",
-    "test": "node --test test/harness.test.js"
+    "test": "node --test test/harness.test.js test/app.test.js"
   },
   "engines": {
     "node": ">=18"

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LegacyLift AI · Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23000'/%3E%3Cpath d='M10 8v16h12' stroke='%2337e2a0' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body class="app-body">
+
+<header class="nav scrolled">
+  <a class="brand" href="/" aria-label="LegacyLift home">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4v14h11" /></svg></span>
+    LegacyLift
+  </a>
+  <nav class="app-tabs" aria-label="Main">
+    <a href="/">Overview</a>
+    <a href="/app" aria-current="page">Workspace</a>
+  </nav>
+  <div class="nav-right health" id="health" aria-live="polite">
+    <span class="chip">Checking tools…</span>
+  </div>
+</header>
+
+<main class="app">
+  <aside class="side" aria-label="Programs">
+    <div class="side-title">Programs</div>
+    <div id="programs" class="programs" role="list"><div class="empty">Loading…</div></div>
+    <p class="side-note">Sample programs written by the team. Each has its own boundary-value test cases.</p>
+  </aside>
+
+  <section class="work" id="work" hidden>
+    <div class="work-head">
+      <div>
+        <div class="eyebrow">COBOL program</div>
+        <h1 id="prog-name">–</h1>
+        <div class="meta" id="prog-meta"></div>
+      </div>
+    </div>
+
+    <div class="runbar" role="group" aria-label="Run">
+      <button class="btn-white sm" id="btn-convert">Convert with Gemini</button>
+      <label class="check"><input type="checkbox" id="opt-fix" checked> Auto-correct mismatches</label>
+      <span class="sep"></span>
+      <button class="btn-ghost sm" id="btn-replay" title="Re-run the last saved Gemini translation without calling the API">Replay last Gemini run</button>
+      <button class="btn-ghost sm" id="btn-reference" title="Run the team's hand-written Java translation">Hand-written Java</button>
+      <button class="btn-ghost sm" id="btn-buggy" title="A plausible but wrong translation, to show mismatches being caught">Wrong translation demo</button>
+    </div>
+    <div class="run-msg" id="run-msg" role="status"></div>
+
+    <ol class="stepper" id="stepper">
+      <li data-step="analyze"><span>1</span>Analyze</li>
+      <li data-step="convert"><span>2</span>Convert</li>
+      <li data-step="compile"><span>3</span>Compile</li>
+      <li data-step="run"><span>4</span>Run both</li>
+      <li data-step="verify"><span>5</span>Verify</li>
+      <li data-step="correct"><span>6</span>Correct</li>
+      <li data-step="approve"><span>7</span>Approve</li>
+    </ol>
+
+    <div class="panes">
+      <div class="pane">
+        <div class="pane-head"><span class="dot amber"></span><span id="cobol-file">source.cbl</span><span class="tag">legacy</span></div>
+        <pre class="code" id="cobol-code"></pre>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span class="dot green"></span><span>Main.java</span><span class="tag" id="java-origin">not generated yet</span></div>
+        <pre class="code" id="java-code"><span class="placeholder">Run a conversion to see the Java translation here.</span></pre>
+      </div>
+    </div>
+
+    <div class="cards">
+      <section class="card">
+        <div class="card-head"><h2>Business rules</h2><span class="tag">rule-based extraction · no AI</span></div>
+        <p class="card-sub">Each rule links to the COBOL lines it comes from. Click one to highlight it.</p>
+        <ul class="rules" id="rules"></ul>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Code intelligence</h2><span class="tag">static analysis</span></div>
+        <div id="intel"></div>
+      </section>
+    </div>
+
+    <section class="card" id="attempts-card" hidden>
+      <div class="card-head"><h2>Correction timeline</h2><span class="tag" id="attempts-tag"></span></div>
+      <ol class="attempts" id="attempts"></ol>
+    </section>
+
+    <section class="card" id="results-card" hidden>
+      <div class="card-head"><h2>Verification</h2><span class="tag">COBOL output is the ground truth</span></div>
+      <div class="verdict" id="verdict"></div>
+      <div class="table-wrap">
+        <table class="results">
+          <thead><tr><th>Test</th><th>Input</th><th>COBOL</th><th>Java</th><th>Result</th><th>Why it matters</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="disclaimer">Verified against these test cases only. This is not a proof that the two programs are equivalent for every input.</p>
+      <div class="actions">
+        <button class="btn-ghost sm" id="btn-report" disabled>Download report (HTML)</button>
+        <button class="btn-ghost sm" id="btn-json" disabled>Download raw results (JSON)</button>
+        <form class="approve" id="approve-form">
+          <input id="reviewer" placeholder="Reviewer name" maxlength="80" aria-label="Reviewer name" required>
+          <button class="btn-white sm" id="btn-approve" disabled>Approve translation</button>
+        </form>
+      </div>
+      <div class="run-msg" id="approve-msg" role="status"></div>
+    </section>
+
+    <details class="card log-card">
+      <summary>Live event log</summary>
+      <pre class="log" id="log"></pre>
+    </details>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

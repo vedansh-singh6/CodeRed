@@ -14,8 +14,12 @@ LegacyLift AI converts a COBOL program to Java, then proves the Java behaves the
 | Verification harness (compile, run both, diff) | Done |
 | Gemini COBOL to Java conversion with javac check | Done, tested with a mocked Gemini; needs a real key to run live |
 | Mismatch-driven correction loop | Done, same as above |
-| Business rule extraction with line references | Planned |
-| Web UI (React + Monaco) | Planned |
+| Business and precision rule extraction with line references (rule-based, no AI) | Done |
+| Workspace web app wired to the real pipeline (`npm start`) | Done |
+| Human approval of a verified translation (saved locally) | Done |
+| HTML verification report download | Done |
+| Login, user roles, database | Not in the Round 2 prototype (runs are saved as JSON under `generated/`) |
+| Docker sandbox, multi-file and ZIP projects, dependency graph | Roadmap |
 
 ## Prerequisites
 
@@ -27,7 +31,26 @@ On Windows, GnuCOBOL comes from MSYS2: `pacman -S mingw-w64-ucrt-x86_64-gnucobol
 
 Check: `cobc -v`, `java -version`, `node -v`.
 
-## Run
+## Run the app
+
+```
+npm start
+```
+
+Then open http://localhost:3000 for the overview and http://localhost:3000/app for the workspace. No `npm install` is needed: the server uses only Node's standard library.
+
+In the workspace you pick a program, read the extracted rules (click one to highlight its COBOL lines), and run one of four modes:
+
+| Button | What runs | AI? |
+| --- | --- | --- |
+| Convert with Gemini | Gemini writes the Java, javac checks it, both programs run on every test, mismatches go back to Gemini when "Auto-correct" is on | Yes, live |
+| Replay last Gemini run | The last saved Gemini translation is compiled and run again. Only the Gemini call is skipped | Saved output |
+| Hand-written Java | The team's reference translation | No |
+| Wrong translation demo | A plausible translation that rounds where COBOL truncates (INTCALC only) | No |
+
+The overview page's pipeline panel is an animated illustration and says so. Everything in the workspace comes from real runs.
+
+## Run from the command line
 
 ```
 npm run verify:all          # all three samples, reference Java: 30/30 pass
@@ -64,6 +87,10 @@ The prompt only states the I/O contract. It gives Gemini no hints about COBOL ro
 harness/verify.js        compile COBOL + Java, run both on each test, compare outputs
 harness/convert.js       Gemini COBOL -> Java, javac check, verify, correction loop
 harness/gemini.js        minimal Gemini REST client (reads GEMINI_API_KEY)
+harness/analyze.js       rule-based COBOL analysis: fields, PIC precision, business rules with line numbers
+harness/core.js          async, event-emitting pipeline used by the server
+server/index.js          local server: website, workspace and JSON + Server-Sent Events API
+website/                 overview page (index.html) and workspace (app.html)
 test/                    offline tests (node --test), Gemini mocked
 samples/<PROGRAM>/
   <PROGRAM>.cbl          legacy source (the oracle)

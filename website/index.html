@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LegacyLift AI · Verified COBOL to Java</title>
+  <meta name="description" content="LegacyLift AI converts COBOL to Java and verifies the result by running both programs on identical inputs. CODERED'26, Niveus PS01, Team CognitiveCrew.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23000'/%3E%3Cpath d='M10 8v16h12' stroke='%2337e2a0' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<div class="cursor-glow" aria-hidden="true"></div>
+
+<header class="nav">
+  <a class="brand" href="#top" aria-label="LegacyLift home">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4v14h11" /></svg></span>
+    LegacyLift
+  </a>
+  <nav class="nav-links">
+    <a href="#how">How it works</a>
+    <a href="#proof">Proof</a>
+    <a href="#stack">Stack</a>
+    <a href="#samples">Samples</a>
+    <a href="#team">Team</a>
+    <a href="/app">Workspace</a>
+  </nav>
+  <div class="nav-right">
+    <a class="btn-ghost sm" href="https://github.com/vedansh-singh6/codered" target="_blank" rel="noopener">GitHub</a>
+    <a class="btn-white sm" href="/app">Open workspace</a>
+    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="stack-wrap" aria-hidden="true">
+    <div class="stack" id="runstack">
+      <!-- cards are cloned in JS for a seamless loop -->
+      <div class="run-card">
+        <div class="rc-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h10M4 19h13"/></svg></div>
+        <div class="rc-text"><b>INTCALC.cbl → Main.java</b><span>10 of 10 outputs match</span></div>
+        <div class="rc-tags"><i class="t-cob">CBL</i><i class="t-ai">AI</i><i class="t-java">JV</i></div>
+      </div>
+      <div class="run-card">
+        <div class="rc-icon"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></div>
+        <div class="rc-text"><b>FEECALC.cbl → Main.java</b><span>Fee cap boundary verified</span></div>
+        <div class="rc-tags"><i class="t-cob">CBL</i><i class="t-java">JV</i><i class="t-ok">✓</i></div>
+      </div>
+      <div class="run-card warn">
+        <div class="rc-icon"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z M12 10v4 M12 17v.5"/></svg></div>
+        <div class="rc-text"><b>Mismatch on T-07</b><span>COBOL 339.50 · Java 339.51</span></div>
+        <div class="rc-tags"><i class="t-ai">AI</i><i class="t-bad">!</i></div>
+      </div>
+      <div class="run-card">
+        <div class="rc-icon"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg></div>
+        <div class="rc-text"><b>Correction applied</b><span>RoundingMode.DOWN · re-run passed</span></div>
+        <div class="rc-tags"><i class="t-ai">AI</i><i class="t-java">JV</i><i class="t-ok">✓</i></div>
+      </div>
+      <div class="run-card">
+        <div class="rc-icon"><svg viewBox="0 0 24 24"><path d="M6 4h9l3 3v13H6z M9 12h6 M9 16h6"/></svg></div>
+        <div class="rc-text"><b>PAYCALC.cbl → Main.java</b><span>Gross, tax, net all equal</span></div>
+        <div class="rc-tags"><i class="t-cob">CBL</i><i class="t-java">JV</i><i class="t-ok">✓</i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-bottom">
+    <div>
+      <p class="kicker reveal"><span class="pulse-dot"></span>CODERED'26 · Niveus PS01</p>
+      <h1 class="split">Modernize COBOL.<br><span class="dim">Prove every value.</span></h1>
+      <p class="hero-sub reveal">LegacyLift converts legacy COBOL into Java with AI, then runs both programs on the same inputs and compares every output. The original code is the judge.</p>
+    </div>
+    <div class="hero-ctas reveal">
+      <a class="btn-white" href="#how">See how it works</a>
+      <a class="btn-ghost" href="/app">Open the workspace</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PIPELINE PANEL ============ -->
+<section class="section" id="how">
+  <h2 class="split">Translate the code.<br><span class="dim">Then check the maths.</span></h2>
+
+  <div class="frame reveal">
+    <div class="panel" id="panel">
+      <div class="panel-side">
+        <p class="side-h">Programs</p>
+        <button class="side-item active" data-prog="INTCALC"><span class="sq cob"></span>INTCALC.cbl</button>
+        <button class="side-item" data-prog="FEECALC"><span class="sq cob"></span>FEECALC.cbl</button>
+        <button class="side-item" data-prog="PAYCALC"><span class="sq cob"></span>PAYCALC.cbl</button>
+        <p class="side-h">Runs</p>
+        <div class="side-meta"><span class="live-dot"></span><span id="run-count">Run #1</span></div>
+      </div>
+      <div class="panel-main">
+        <div class="pm-head">
+          <h3 id="pm-title">INTCALC conversion</h3>
+          <div class="tabs"><span class="tab on">Pipeline</span><span class="tab">Report</span></div>
+        </div>
+        <p class="field-l">Steps</p>
+        <ol class="pipeline" id="pipeline">
+          <li data-step="0"><span class="st"></span><div><b>Parse COBOL</b><em>PIC clauses, IF/EVALUATE, COMPUTE</em></div><time></time></li>
+          <li data-step="1"><span class="st"></span><div><b>Translate with Gemini</b><em>BigDecimal, explicit rounding</em></div><time></time></li>
+          <li data-step="2"><span class="st"></span><div><b>Compile Java</b><em>javac, errors fed back for a fix</em></div><time></time></li>
+          <li data-step="3"><span class="st"></span><div><b>Run both on 10 inputs</b><em>GnuCOBOL and the JDK, same stdin</em></div><time></time></li>
+          <li data-step="4"><span class="st"></span><div><b>Compare every output</b><em>Normalised decimals, value by value</em></div><time></time></li>
+        </ol>
+        <p class="field-l">Results</p>
+        <div class="dots" id="dots" aria-label="Test results"></div>
+        <p class="verdict-line" id="verdict-line">Waiting to run…</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="features">
+    <div class="feature reveal">
+      <h3>Verified conversion</h3>
+      <p>Every translation is run against the original, not reviewed by eye. A program passes only when every output matches.</p>
+      <a href="#proof">See a caught bug <span>→</span></a>
+    </div>
+    <div class="feature reveal">
+      <h3>COBOL is the oracle</h3>
+      <p>Expected results come from running the legacy code itself. No one, human or AI, writes the answers.</p>
+      <a href="#samples">View the samples <span>→</span></a>
+    </div>
+    <div class="feature reveal">
+      <h3>Self-correcting loop</h3>
+      <p>Compile errors and mismatched cases go back to the model with context, until the Java agrees or the run stops.</p>
+      <a href="#roadmap">Read the roadmap <span>→</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PROOF ============ -->
+<section class="section" id="proof">
+  <h2 class="split">It looked correct.<br><span class="dim">The verifier said otherwise.</span></h2>
+  <p class="lead reveal">A plausible Java translation of INTCALC rounds half up. COBOL without <code>ROUNDED</code> truncates. The code compiles and reads well, but the harness catches 3 wrong answers out of 10.</p>
+
+  <div class="proof-grid">
+    <div class="frame reveal">
+      <div class="report">
+        <div class="report-top">
+          <span>verify.js · INTCALC · buggy translation</span>
+          <span class="chip bad">3 mismatches</span>
+        </div>
+        <div class="rows" id="rows">
+          <div class="row h"><span>Test</span><span>Input</span><span>COBOL</span><span>Java</span><span></span></div>
+        </div>
+        <div class="report-foot">
+          <div><b class="count" data-to="7">0</b><span>passed</span></div>
+          <div><b class="count bad" data-to="3">0</b><span>caught</span></div>
+          <div><b class="count" data-to="10">0</b><span>tests</span></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="illus-note reveal">The panel above is an animated illustration. <a href="/app">Open the workspace</a> to run the real pipeline: Gemini, GnuCOBOL and the JDK on your machine.</p>
+
+    <div class="frame reveal" id="try">
+      <div class="try">
+        <p class="kicker"><span class="pulse-dot"></span>Live demo</p>
+        <h3>Find a cent the rewrite gets wrong.</h3>
+        <p class="muted">Enter a balance and a rate. Both rules run in exact decimal arithmetic, right here in your browser.</p>
+        <label>Balance<input id="bal" inputmode="decimal" value="12345.67" autocomplete="off"></label>
+        <label>Rate <small>(0.0275 = 2.75%)</small><input id="rate" inputmode="decimal" value="0.0275" autocomplete="off"></label>
+        <div class="outs">
+          <div><span>COBOL · truncates</span><strong id="out-cobol">339.50</strong></div>
+          <div><span>Naive Java · half up</span><strong id="out-java">339.51</strong></div>
+        </div>
+        <p id="out-verdict" class="verdict fail">Mismatch. The verifier would flag this case.</p>
+        <div class="presets">
+          <span>Try:</span>
+          <button data-b="99999.99" data-r="0.035">99,999.99 @ 3.5%</button>
+          <button data-b="50000" data-r="0.035">50,000 @ 3.5%</button>
+          <button data-b="999999999.99" data-r="0.05">max balance @ 5%</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STACK / CONNECTORS ============ -->
+<section class="section" id="stack">
+  <div class="stack-grid">
+    <div>
+      <h2 class="split">One pipeline.<br><span class="dim">Real compilers.</span></h2>
+      <p class="lead reveal">No simulated output. LegacyLift compiles the COBOL with GnuCOBOL and the Java with the JDK, and runs them side by side on your machine.</p>
+      <ul class="stack-list reveal">
+        <li><span class="tile t1">CB</span><div><b>GnuCOBOL 3.2</b><em>Runs the legacy program as the oracle</em></div></li>
+        <li><span class="tile t2">AI</span><div><b>Gemini API</b><em>Writes and corrects the Java translation</em></div></li>
+        <li><span class="tile t3">JV</span><div><b>Java 17</b><em>Compiles and runs the new program</em></div></li>
+        <li><span class="tile t4">JS</span><div><b>Node.js harness</b><em>Feeds inputs, diffs outputs, writes the report</em></div></li>
+      </ul>
+    </div>
+    <div class="frame reveal">
+      <div class="orbit" aria-hidden="true">
+        <svg class="wires" viewBox="0 0 400 400" preserveAspectRatio="none">
+          <path d="M200 200 L70 80" /><path d="M200 200 L330 80" />
+          <path d="M200 200 L70 320" /><path d="M200 200 L330 320" />
+          <path class="flow" d="M70 80 L200 200" /><path class="flow d2" d="M200 200 L330 80" />
+          <path class="flow d3" d="M70 320 L200 200" /><path class="flow d4" d="M200 200 L330 320" />
+        </svg>
+        <span class="otile t1" style="left:17.5%;top:20%">CB</span>
+        <span class="otile t2" style="left:82.5%;top:20%">AI</span>
+        <span class="otile t3" style="left:17.5%;top:80%">JV</span>
+        <span class="otile t4" style="left:82.5%;top:80%">JS</span>
+        <span class="ocore"><svg viewBox="0 0 24 24"><path d="M7 4v14h11" /></svg></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SAMPLES ============ -->
+<section class="section" id="samples">
+  <h2 class="split">Three programs.<br><span class="dim">Thirty checks. All green.</span></h2>
+  <div class="cards">
+    <article class="card spot reveal">
+      <div class="card-top"><span class="tile t1">01</span><span class="chip ok">10 / 10</span></div>
+      <h3>INTCALC</h3>
+      <p>Interest with a 1.05× uplift above a 100,000 balance.</p>
+      <p class="muted">Truncation without <code>ROUNDED</code>, and both sides of the threshold.</p>
+    </article>
+    <article class="card spot reveal">
+      <div class="card-top"><span class="tile t2">02</span><span class="chip ok">10 / 10</span></div>
+      <h3>FEECALC</h3>
+      <p>A flat 15 below 1,000, 1.2% below 50,000, then 0.8% capped at 500.</p>
+      <p class="muted"><code>ROUNDED</code>, <code>EVALUATE</code> branches and the cap.</p>
+    </article>
+    <article class="card spot reveal">
+      <div class="card-top"><span class="tile t3">03</span><span class="chip ok">10 / 10</span></div>
+      <h3>PAYCALC</h3>
+      <p>Weekly pay with 1.5× overtime above 40 hours and two tax bands.</p>
+      <p class="muted">Three outputs per test and chained truncation.</p>
+    </article>
+  </div>
+  <p class="note reveal">Reference Java twins pass 30 of 30 tests with <code>npm run verify:all</code>. Verification covers the defined test cases only. It is strong evidence, not a proof of universal equivalence.</p>
+</section>
+
+<!-- ============ ROADMAP ============ -->
+<section class="section" id="roadmap">
+  <h2 class="split">Shipped so far.<br><span class="dim">Next up for Round 2.</span></h2>
+  <div class="timeline">
+    <div class="tl-line"><span class="tl-fill" id="tl-fill"></span></div>
+    <div class="tl-item done reveal"><span class="tl-dot"></span><b>Sample programs and reference Java</b><em>Done · 30 of 30 tests pass</em></div>
+    <div class="tl-item done reveal"><span class="tl-dot"></span><b>Verification harness</b><em>Done · compile, run both, diff every value</em></div>
+    <div class="tl-item done reveal"><span class="tl-dot"></span><b>Gemini conversion with compile-fix loop</b><em>Done · live run with an API key next</em></div>
+    <div class="tl-item reveal"><span class="tl-dot"></span><b>Mismatch-driven correction</b><em>Next · failing cases go back to the model</em></div>
+    <div class="tl-item reveal"><span class="tl-dot"></span><b>Business rules with line references</b><em>Planned · plain-language rules linked to source</em></div>
+    <div class="tl-item reveal"><span class="tl-dot"></span><b>Web workspace</b><em>Planned · React, Monaco editor and a live report</em></div>
+  </div>
+</section>
+
+<!-- ============ TEAM ============ -->
+<section class="section" id="team">
+  <h2 class="split">Team CognitiveCrew.<br><span class="dim">BMSIT&amp;M, Bengaluru.</span></h2>
+  <div class="people">
+    <div class="person spot reveal"><span class="avatar a1">VS</span><b>Vedansh Singh</b><em>Team lead</em></div>
+    <div class="person spot reveal"><span class="avatar a2">ST</span><b>Sania Thabassum</b><em>Team member</em></div>
+    <div class="person spot reveal"><span class="avatar a3">PS</span><b>Pratyush Singh</b><em>Team member</em></div>
+    <div class="person spot reveal"><span class="avatar a4">HC</span><b>Harshvardhan Chauhan</b><em>Team member</em></div>
+  </div>
+</section>
+
+<!-- ============ CTA ============ -->
+<section class="cta">
+  <div class="cta-glow" aria-hidden="true"></div>
+  <h2 class="split">Old code, new language.<br><span class="dim">Same answers, proven.</span></h2>
+  <div class="hero-ctas center reveal">
+    <a class="btn-white" href="https://github.com/vedansh-singh6/codered" target="_blank" rel="noopener">View the repository</a>
+    <a class="btn-ghost" href="/app">Open the workspace</a>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4v14h11" /></svg></span>LegacyLift</div>
+  <p>Verified AI modernization of legacy COBOL · CODERED'26 · Team CognitiveCrew</p>
+  <p class="muted">© 2026 · Verification covers the defined test cases only.</p>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
