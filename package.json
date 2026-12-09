@@ -6,8 +6,9 @@
   "scripts": {
     "start": "node server/index.js",
     "verify": "node harness/verify.js",
-    "verify:all": "node harness/verify.js samples/INTCALC && node harness/verify.js samples/FEECALC && node harness/verify.js samples/PAYCALC",
+    "verify:all": "node harness/verify.js samples/INTCALC && node harness/verify.js samples/FEECALC && node harness/verify.js samples/PAYCALC && node harness/verify.js samples/LOANSCHD",
     "demo:bug": "node harness/verify.js samples/INTCALC --java samples/INTCALC/buggy/Main.java",
+    "demo:bug:loan": "node harness/verify.js samples/LOANSCHD --java samples/LOANSCHD/buggy/Main.java",
     "convert": "node harness/convert.js",
     "convert:fix": "node harness/convert.js samples/INTCALC --fix",
     "test": "node --test test/harness.test.js test/app.test.js"

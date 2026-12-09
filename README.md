@@ -46,15 +46,16 @@ In the workspace you pick a program, read the extracted rules (click one to high
 | Convert with Gemini | Gemini writes the Java, javac checks it, both programs run on every test, mismatches go back to Gemini when "Auto-correct" is on | Yes, live |
 | Replay last Gemini run | The last saved Gemini translation is compiled and run again. Only the Gemini call is skipped | Saved output |
 | Hand-written Java | The team's reference translation | No |
-| Wrong translation demo | A plausible translation that rounds where COBOL truncates (INTCALC only) | No |
+| Wrong translation demo | A plausible translation written by the team, not a Gemini output (INTCALC and LOANSCHD) | No |
 
 The overview page's pipeline panel is an animated illustration and says so. Everything in the workspace comes from real runs.
 
 ## Run from the command line
 
 ```
-npm run verify:all          # all three samples, reference Java: 30/30 pass
+npm run verify:all          # all four samples, reference Java: 40/40 pass
 npm run demo:bug            # INTCALC with a plausible but wrong Java translation
+npm run demo:bug:loan       # LOANSCHD with a typical first-attempt translation: 4/10 pass
 node harness/verify.js samples/INTCALC --java path/to/Main.java --json report.json
 ```
 
@@ -72,6 +73,7 @@ Then open a new terminal and run:
 
 ```
 npm run convert -- samples/FEECALC          # convert, compile-check, verify
+npm run convert -- samples/LOANSCHD --fix   # hardest sample: most likely to need the correction loop
 npm run convert -- samples/INTCALC --fix    # also send mismatches back to Gemini until all tests pass (max 3 rounds)
 npm run convert -- samples/INTCALC --cached # re-verify the last saved translation, no API call (demo safety net)
 npm test                                    # offline tests, Gemini mocked
@@ -96,7 +98,7 @@ samples/<PROGRAM>/
   <PROGRAM>.cbl          legacy source (the oracle)
   Main.java              reference Java translation
   tests.json             inputs, output names and boundary cases
-  buggy/Main.java        (INTCALC only) a wrong translation for the demo
+  buggy/Main.java        (INTCALC, LOANSCHD) a wrong translation for the demo, written by the team
 ```
 
 ## I/O contract
@@ -110,3 +112,6 @@ Every program, COBOL or Java, reads its inputs from stdin one value per line and
 | INTCALC | Interest, x1.05 uplift above 100,000 balance | Truncation (no ROUNDED), threshold boundaries |
 | FEECALC | Tiered fee: flat 15 below 1,000, 1.2% below 50,000, 0.8% capped at 500 | ROUNDED, EVALUATE, cap boundaries |
 | PAYCALC | Weekly pay: overtime 1.5x above 40 h, two tax bands | Multiple outputs, chained truncation |
+| LOANSCHD | Monthly loan schedule, loyalty discount after month 12 and 24 | COMP-3, monthly rate truncated to 5 decimals, ROUNDED interest vs truncated discount, PERFORM VARYING with early exit, unsigned output drops the sign |
+
+LOANSCHD is the hard one. Its wrong-translation demo (`samples/LOANSCHD/buggy/Main.java`) shows the three mistakes a first LLM attempt typically makes and passes only 4 of 10 tests. It was written by the team to illustrate the failure, it is not a recorded Gemini output. Whether live Gemini gets LOANSCHD wrong on the first try has not been tested yet.

@@ -3,7 +3,7 @@
 // procedure statements and business rules, each linked to its source lines.
 // This is rule-based parsing of a documented subset of COBOL, not a full parser.
 
-const VERBS = ['ACCEPT', 'DISPLAY', 'COMPUTE', 'MOVE', 'ADD', 'SUBTRACT', 'MULTIPLY', 'DIVIDE', 'IF', 'ELSE', 'END-IF', 'EVALUATE', 'WHEN', 'END-EVALUATE', 'PERFORM', 'CALL', 'STOP', 'GOBACK', 'OPEN', 'CLOSE', 'READ', 'WRITE', 'EXEC'];
+const VERBS = ['ACCEPT', 'DISPLAY', 'COMPUTE', 'MOVE', 'ADD', 'SUBTRACT', 'MULTIPLY', 'DIVIDE', 'IF', 'ELSE', 'END-IF', 'EVALUATE', 'WHEN', 'END-EVALUATE', 'PERFORM', 'END-PERFORM', 'CALL', 'STOP', 'GOBACK', 'OPEN', 'CLOSE', 'READ', 'WRITE', 'EXEC'];
 const ARITH = new Set(['COMPUTE', 'MOVE', 'ADD', 'SUBTRACT', 'MULTIPLY', 'DIVIDE']);
 
 function codeOf(raw) {
@@ -49,8 +49,8 @@ function analyze(source) {
     if (pid) out.programId = pid[1];
 
     if (!inProcedure) {
-      const f = t.match(/^(\d{2})\s+([A-Za-z0-9-]+)\s+PIC(?:TURE)?\s+([^\s]+?)\.?$/i);
-      if (f) out.fields.push({ level: f[1], name: f[2].toUpperCase(), pic: f[3].toUpperCase(), line, ...picInfo(f[3]) });
+      const f = t.match(/^(\d{2})\s+([A-Za-z0-9-]+)\s+PIC(?:TURE)?\s+([^\s.]+(?:\.[^\s.]+)*?)(?:\s+(?:USAGE\s+(?:IS\s+)?)?(COMP(?:UTATIONAL)?(?:-\d)?|BINARY|PACKED-DECIMAL|DISPLAY))?\.?$/i);
+      if (f) out.fields.push({ level: f[1], name: f[2].toUpperCase(), pic: f[3].toUpperCase(), usage: (f[4] || 'DISPLAY').toUpperCase(), line, ...picInfo(f[3]) });
       return;
     }
 
@@ -81,6 +81,8 @@ function analyze(source) {
       top.text = !base ? 'no earlier WHEN matched' : top.whenCount > 1 ? `no earlier WHEN matched AND ${base}` : base;
       top.line = s.line;
     } else if (s.verb === 'END-EVALUATE') conds.pop();
+    else if (s.verb === 'PERFORM' && /^PERFORM\s+(VARYING|UNTIL|WITH|\d+\s+TIMES)\b/.test(up)) conds.push({ text: `inside loop (${s.text.slice(8).trim()})`, line: s.line });
+    else if (s.verb === 'END-PERFORM') conds.pop();
     else if (s.verb === 'ACCEPT') out.inputs.push({ name: s.text.slice(7).trim().toUpperCase(), line: s.line });
     else if (s.verb === 'DISPLAY') out.outputs.push({ expr: s.text.slice(8).trim(), line: s.line });
     else if (s.verb === 'CALL') out.calls.push({ target: s.text.slice(5).trim(), line: s.line });
@@ -102,6 +104,14 @@ function analyze(source) {
             : `${target.name} is TRUNCATED to ${target.decimals} decimals (no ROUNDED clause)`,
           lines: [s.line, s.endLine],
         });
+      }
+    }
+    if (s.verb === 'MOVE') {
+      const m = up.match(/^MOVE\s+([A-Z0-9-]+)\s+TO\s+([A-Z0-9-]+)$/);
+      const from = m && fieldByName[m[1]];
+      const to = m && fieldByName[m[2]];
+      if (from && to && from.signed && to.numeric && !to.signed && !to.edited) {
+        out.rules.push({ id: `R-${String(++n).padStart(2, '0')}`, kind: 'precision', when: '', action: `${to.name} is unsigned: MOVE from signed ${from.name} drops the sign (a negative value is stored as positive)`, lines: [s.line, s.endLine] });
       }
     }
   }

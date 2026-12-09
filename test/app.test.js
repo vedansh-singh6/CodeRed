@@ -11,7 +11,7 @@ const src = (p) => fs.readFileSync(path.join(root, 'samples', p, `${p}.cbl`), 'u
 test('analyze INTCALC: fields, rules and line references', () => {
   const a = analyze(src('INTCALC'));
   assert.strictEqual(a.programId, 'INTCALC');
-  assert.deepStrictEqual(a.fields.find((f) => f.name === 'WS-RATE'), { level: '01', name: 'WS-RATE', pic: '9V9(6)', line: 11, numeric: true, decimals: 6, edited: false, signed: false });
+  assert.deepStrictEqual(a.fields.find((f) => f.name === 'WS-RATE'), { level: '01', name: 'WS-RATE', pic: '9V9(6)', line: 11, numeric: true, decimals: 6, edited: false, signed: false, usage: 'DISPLAY' });
   const business = a.rules.filter((r) => r.kind === 'business');
   assert.strictEqual(business.length, 2);
   assert.strictEqual(business[0].when, 'WS-BALANCE > 100000');
@@ -35,7 +35,7 @@ test('server: wrong translation run streams cases and is caught', async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const samples = await (await fetch(`${base}/api/samples`)).json();
-    assert.deepStrictEqual(samples.map((s) => s.id), ['FEECALC', 'INTCALC', 'PAYCALC']);
+    assert.deepStrictEqual(samples.map((s) => s.id), ['FEECALC', 'INTCALC', 'LOANSCHD', 'PAYCALC']);
     const detail = await (await fetch(`${base}/api/samples/INTCALC`)).json();
     assert.ok(detail.analysis.rules.length >= 2);
     assert.strictEqual((await fetch(`${base}/api/samples/..%2Fetc`)).status, 404);

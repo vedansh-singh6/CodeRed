@@ -1,8 +1,9 @@
 // Preload (node -r) that replaces fetch with a fake Gemini, for offline tests.
-// First call returns the wrong INTCALC translation (HALF_UP), later calls the correct one.
+// First call returns the sample's wrong translation (samples/<MOCK_SAMPLE>/buggy, default INTCALC),
+// later calls the correct one.
 const fs = require('fs');
 const path = require('path');
-const root = path.join(__dirname, '..', 'samples', 'INTCALC');
+const root = path.join(__dirname, '..', 'samples', process.env.MOCK_SAMPLE || 'INTCALC');
 const replies = [fs.readFileSync(path.join(root, 'buggy', 'Main.java'), 'utf8'), fs.readFileSync(path.join(root, 'Main.java'), 'utf8')];
 let calls = 0;
 global.fetch = async (url, opts) => {

@@ -1,0 +1,17 @@
+{
+  "program": "LOANSCHD",
+  "inputs": ["principal", "annual_rate_percent", "payment", "months"],
+  "outputs": ["total_interest", "balance_due", "months_run"],
+  "cases": [
+    { "id": "T-01", "input": ["10000.00", "6.00", "500.00", "6"], "note": "exact monthly rate, no discount" },
+    { "id": "T-02", "input": ["10000.00", "8.25", "500.00", "6"], "note": "monthly rate 0.006875 truncated to 0.00687" },
+    { "id": "T-03", "input": ["10000.00", "6.00", "500.00", "12"], "note": "boundary: month 12 has no discount" },
+    { "id": "T-04", "input": ["10100.00", "6.00", "300.00", "13"], "note": "boundary: month 13 gets the 10% discount, truncated not rounded" },
+    { "id": "T-05", "input": ["25000.00", "9.99", "600.00", "36"], "note": "both discount tiers, truncated rate" },
+    { "id": "T-06", "input": ["1000.00", "12.00", "400.00", "12"], "note": "paid off early, overpayment shown unsigned" },
+    { "id": "T-07", "input": ["0.00", "7.50", "100.00", "12"], "note": "zero balance: loop never runs" },
+    { "id": "T-08", "input": ["50000.00", "7.35", "450.00", "60"], "note": "long schedule, truncation drift" },
+    { "id": "T-09", "input": ["5000.00", "0.00", "250.00", "24"], "note": "zero rate" },
+    { "id": "T-10", "input": ["9999999.99", "11.11", "100000.00", "30"], "note": "max principal for PIC S9(7)V99" }
+  ]
+}
