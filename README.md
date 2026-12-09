@@ -17,7 +17,7 @@ LegacyLift AI converts a COBOL program to Java, then proves the Java behaves the
 | Business and precision rule extraction with line references (rule-based, no AI) | Done |
 | Workspace web app wired to the real pipeline (`npm start`) | Done |
 | Human approval of a verified translation (saved locally) | Done |
-| HTML verification report download | Done |
+| Verification report (HTML, prints to PDF) | Done |
 | Login, user roles, database | Not in the Round 2 prototype (runs are saved as JSON under `generated/`) |
 | Docker sandbox, multi-file and ZIP projects, dependency graph | Roadmap |
 
@@ -47,6 +47,8 @@ In the workspace you pick a program, read the extracted rules (click one to high
 | Replay last Gemini run | The last saved Gemini translation is compiled and run again. Only the Gemini call is skipped | Saved output |
 | Hand-written Java | The team's reference translation | No |
 | Wrong translation demo | A plausible translation written by the team, not a Gemini output (INTCALC and LOANSCHD) | No |
+
+After a run, the Verification card shows a large pass/fail banner, one bar segment per test, and a list of mismatches (click one to jump to its row). **Open verification report** opens a printable report for that run (`/api/runs/<id>/report`): program, mode, model, timestamps, tool versions, a field-by-field expected (COBOL) vs actual (Java) table, the correction loop, analyzer findings, approval status, run timeline and SHA-256 hashes of both sources. Press "Save as PDF / Print" on that page to get a PDF. A copy is also written to `generated/<PROGRAM>/reports/`.
 
 The overview page's pipeline panel is an animated illustration and says so. Everything in the workspace comes from real runs.
 
@@ -91,6 +93,7 @@ harness/convert.js       Gemini COBOL -> Java, javac check, verify, correction l
 harness/gemini.js        minimal Gemini REST client (reads GEMINI_API_KEY)
 harness/analyze.js       rule-based COBOL analysis: fields, PIC precision, business rules with line numbers
 harness/core.js          async, event-emitting pipeline used by the server
+harness/report.js        verification report (HTML, print-to-PDF) built from a finished run
 server/index.js          local server: website, workspace and JSON + Server-Sent Events API
 website/                 overview page (index.html) and workspace (app.html)
 test/                    offline tests (node --test), Gemini mocked

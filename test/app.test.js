@@ -50,7 +50,48 @@ test('server: wrong translation run streams cases and is caught', async () => {
     const refused = await fetch(`${base}/api/runs/${id}/approve`, { method: 'POST', body: JSON.stringify({ reviewer: 'Test' }) });
     assert.strictEqual(refused.status, 400, 'a failing translation must not be approvable');
     assert.strictEqual((await fetch(`${base}/api/runs`, { method: 'POST', body: JSON.stringify({ sample: 'FEECALC', mode: 'buggy' }) })).status, 400);
+
+    // The verification report is built from the same run record.
+    const rep = await fetch(`${base}/api/runs/${id}/report`);
+    assert.strictEqual(rep.status, 200);
+    const html = await rep.text();
+    assert.match(html, /Behaviour changed/);
+    assert.match(html, /7\/10/);
+    assert.strictEqual((html.match(/<span class="pill FAIL">/g) || []).length, 3);
+    assert.match(html, /Deliberately wrong translation/);
+    assert.match(html, /Blocked\./, 'a failing run is shown as not approvable');
+    assert.match(html, /R-\d\d/, 'analyzer rules are included');
+    const raw = await (await fetch(`${base}/api/runs/${id}/report.json`)).json();
+    assert.deepStrictEqual(raw.result.report.summary, run.result.report.summary);
+    assert.ok(raw.javaSource.includes('class Main'));
   } finally {
     server.close();
+  }
+});
+
+test('server: reference run report shows a pass and the approval', async () => {
+  const { server } = require('../server/index');
+  await new Promise((r) => server.listen(0, r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const approvals = path.join(root, 'generated', 'FEECALC', 'approvals.json');
+  const before = fs.existsSync(approvals) ? fs.readFileSync(approvals, 'utf8') : null;
+  try {
+    const { id } = await (await fetch(`${base}/api/runs`, { method: 'POST', body: JSON.stringify({ sample: 'FEECALC', mode: 'reference' }) })).json();
+    const early = await fetch(`${base}/api/runs/${id}/report`);
+    if (early.status !== 200) assert.strictEqual(early.status, 400, 'no report before the run finishes');
+    await (await fetch(`${base}/api/runs/${id}/events`)).text();
+    let html = await (await fetch(`${base}/api/runs/${id}/report`)).text();
+    assert.match(html, /Behaviour preserved/);
+    assert.match(html, /10\/10/);
+    assert.match(html, /Pending\./);
+    assert.match(html, /none \(no AI used\)/);
+    const ok = await fetch(`${base}/api/runs/${id}/approve`, { method: 'POST', body: JSON.stringify({ reviewer: 'Report Test' }) });
+    assert.strictEqual(ok.status, 200);
+    html = await (await fetch(`${base}/api/runs/${id}/report`)).text();
+    assert.match(html, /Approved<\/b> by Report Test/);
+  } finally {
+    server.close();
+    if (before === null) fs.rmSync(approvals, { force: true });
+    else fs.writeFileSync(approvals, before);
   }
 });

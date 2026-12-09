@@ -170,6 +170,9 @@ function resetRun() {
   $('java-origin').className = 'tag';
   $('rows').innerHTML = '';
   $('verdict').innerHTML = '';
+  $('verdict').className = 'banner';
+  $('segbar').innerHTML = '';
+  $('mismatch').innerHTML = '';
   $('results-card').hidden = true;
   $('attempts-card').hidden = true;
   $('attempts').innerHTML = '';
@@ -249,7 +252,7 @@ function onEvent(type, ev) {
     case 'stage':
       log(`stage ${d.stage}${d.round ? ` (round ${d.round})` : ''}${d.attempt ? ` attempt ${d.attempt + 1}` : ''}`);
       if (d.stage === 'convert') {
-        if (d.round > 0 && d.attempt === 0) { $('rows').innerHTML = ''; run.cases = []; setStep('correct', 'active'); }
+        if (d.round > 0 && d.attempt === 0) { $('rows').innerHTML = ''; $('mismatch').innerHTML = ''; run.cases = []; setStep('correct', 'active'); }
         setStep('convert', 'active');
         setMsg('run-msg', d.round > 0 ? `Sending the mismatches back to Gemini (round ${d.round})…` : 'Asking Gemini for a Java translation…');
       } else if (d.stage === 'compile') {
@@ -284,10 +287,12 @@ function onEvent(type, ev) {
       if (d.cobol !== 'ok') log(d.cobol);
       if (d.java !== 'ok') log(d.java);
       $('results-card').hidden = false;
+      startVerdict();
       break;
     case 'case':
       run.cases.push(d);
       addRow(d);
+      progressVerdict();
       setStep('verify', 'active');
       break;
     case 'summary':
@@ -326,25 +331,69 @@ function onEvent(type, ev) {
 
 function addRow(c) {
   const spec = state.detail.spec;
-  const fmt = (vals, other) => (vals || []).map((v, i) => {
-    const differs = other && other[i] !== undefined && c.diffs?.some((d) => d.name === spec.outputs[i]);
-    return differs ? `<span class="diff">${esc(v)}</span>` : esc(v);
+  const diffNames = new Set((c.diffs || []).map((d) => d.name));
+  const fmt = (vals, mark) => (vals || []).map((v, i) => {
+    const differs = mark && diffNames.has(spec.outputs[i]);
+    return `<span class="${differs ? 'diff' : ''}" title="${esc(spec.outputs[i] || '')}">${esc(v)}${differs ? ' ✗' : ''}</span>`;
   }).join('<br>') || '–';
   const tr = document.createElement('tr');
+  tr.id = `row-${c.id}`;
   tr.className = `new ${c.result}`;
   tr.innerHTML = `<td class="mono">${esc(c.id)}</td>
     <td class="mono">${c.input.map((v, i) => `${esc(spec.inputs[i] || '')}=${esc(v)}`).join('<br>')}</td>
-    <td class="mono">${fmt(c.cobol)}</td>
-    <td class="mono">${fmt(c.java, c.cobol)}</td>
-    <td><span class="pill ${c.result}">${c.result}</span></td>
-    <td>${esc(c.note || '')}${c.reason && c.result !== 'PASS' ? `<div class="dim">${esc(c.reason)}</div>` : ''}</td>`;
+    <td class="mono">${fmt(c.cobol, false)}</td>
+    <td class="mono">${fmt(c.java, true)}</td>
+    <td><span class="pill ${c.result}">${c.result === 'PASS' ? '✓ PASS' : c.result === 'FAIL' ? '✗ FAIL' : c.result}</span></td>
+    <td>${esc(c.note || '')}${c.reason && c.result !== 'PASS' ? `<div class="why">${esc(c.reason)}</div>` : ''}</td>`;
   $('rows').appendChild(tr);
 }
 
+// ---------- verdict banner ----------
+function jumpTo(id) {
+  if ($('opt-failonly').checked) { $('opt-failonly').checked = false; applyFilter(); }
+  const row = $(`row-${id}`);
+  if (!row) return;
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  row.classList.remove('flash');
+  void row.offsetWidth;
+  row.classList.add('flash');
+}
+function startVerdict() {
+  const total = state.detail.spec.cases.length;
+  $('verdict').className = 'banner running';
+  $('verdict').innerHTML = `<div class="b-icon"><span class="spin"></span></div>
+    <div class="b-text"><div class="b-title">Verifying…</div><div class="b-sub" id="verdict-sub">Running COBOL and Java on ${total} test cases</div></div>
+    <div class="b-score"><span id="verdict-score">0/${total}</span><small>tests run</small></div>`;
+  $('segbar').innerHTML = state.detail.spec.cases.map((c) => `<button type="button" class="seg" data-id="${esc(c.id)}" title="${esc(c.id)}: not run yet"></button>`).join('');
+  $('segbar').querySelectorAll('.seg').forEach((b) => b.addEventListener('click', () => jumpTo(b.dataset.id)));
+}
+function progressVerdict() {
+  const run = state.run;
+  const total = state.detail.spec.cases.length;
+  const failed = run.cases.filter((c) => c.result !== 'PASS').length;
+  const last = run.cases[run.cases.length - 1];
+  const seg = $('segbar').querySelector(`.seg[data-id="${CSS.escape(last.id)}"]`);
+  if (seg) { seg.className = `seg ${last.result}`; seg.title = `${last.id}: ${last.result}${last.reason ? ' · ' + last.reason : ''}`; }
+  if ($('verdict-score')) $('verdict-score').textContent = `${run.cases.length}/${total}`;
+  if ($('verdict-sub')) $('verdict-sub').textContent = `${run.cases.length - failed} matching, ${failed} not matching so far`;
+}
 function renderVerdict(s) {
   const ok = s.passed === s.total;
-  $('verdict').innerHTML = `<span class="big ${ok ? 'pass' : 'fail'}">${ok ? 'Behaviour preserved' : 'Behaviour changed'}</span>
-    <span class="counts">${s.passed}/${s.total} passed · ${s.failed} failed · ${s.unverified} unverified</span>`;
+  const run = state.run;
+  const bad = run.cases.filter((c) => c.result !== 'PASS');
+  const fixedBy = run.attempts.length > 1 && ok ? ` after ${run.attempts.length - 1} correction round${run.attempts.length > 2 ? 's' : ''}` : '';
+  $('verdict').className = `banner ${ok ? 'pass' : 'fail'}`;
+  $('verdict').innerHTML = `<div class="b-icon">${ok ? '✓' : '✗'}</div>
+    <div class="b-text"><div class="b-title">${ok ? 'Behaviour preserved' : 'Behaviour changed'}</div>
+    <div class="b-sub">${ok ? `Java output matches COBOL on all ${s.total} test cases${fixedBy}.` : `${bad.length} of ${s.total} test cases differ from the COBOL output${s.unverified ? ` (${s.unverified} could not run)` : ''}. Approval is blocked.`}</div></div>
+    <div class="b-score">${s.passed}/${s.total}<small>tests passed</small></div>`;
+  $('mismatch').innerHTML = bad.length
+    ? `<b>Mismatches</b><ul>${bad.map((c) => `<li><button type="button" class="link mono" data-id="${esc(c.id)}">${esc(c.id)}</button> ${esc(c.reason || c.result)}</li>`).join('')}</ul>`
+    : '';
+  $('mismatch').querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', () => jumpTo(b.dataset.id)));
+}
+function applyFilter() {
+  $('rows').classList.toggle('fail-only', $('opt-failonly').checked);
 }
 
 function renderAttempts(list, saved) {
@@ -374,44 +423,14 @@ function finishRun() {
   if (run.mode === 'convert') refreshSamples().catch(() => {});
 }
 
-// ---------- report ----------
-function download(name, text, type) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-function reportHtml() {
-  const { spec, cobolSource, analysis } = state.detail;
-  const run = state.run;
-  const s = run.summary;
-  const origin = { convert: `Gemini (${run.model || 'live'})`, replay: `saved Gemini output (${run.model || ''})`, reference: 'hand-written by the team', buggy: 'deliberately wrong translation (demo)' }[run.mode];
-  const rows = run.cases.map((c) => `<tr class="${c.result}"><td>${esc(c.id)}</td><td>${esc(c.input.join(', '))}</td><td>${esc((c.cobol || []).join(' | '))}</td><td>${esc((c.java || []).join(' | '))}</td><td>${c.result}</td><td>${esc(c.note || '')}</td></tr>`).join('');
-  const rules = analysis.rules.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.kind)}</td><td>${esc(r.when || '–')}</td><td>${esc(r.action)}</td><td>${r.lines[0]}–${r.lines[1]}</td></tr>`).join('');
-  const attempts = run.attempts.map((a, i) => `<li>${i === 0 ? 'First translation' : 'Correction ' + a.round}: ${a.summary ? `${a.summary.passed}/${a.summary.total} passed` : 'did not compile'}</li>`).join('');
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>LegacyLift report · ${esc(spec.program)}</title>
-<style>body{font:14px/1.5 system-ui,sans-serif;max-width:960px;margin:32px auto;padding:0 20px;color:#111}h1{margin:0}table{border-collapse:collapse;width:100%;margin:10px 0 24px}td,th{border:1px solid #ddd;padding:6px 8px;text-align:left;font-size:13px}th{background:#f5f5f5}tr.FAIL td{background:#fff0ee}pre{background:#f7f7f7;padding:12px;overflow:auto;font-size:12px}.ok{color:#0a7f52}.bad{color:#c0392b}.muted{color:#666}</style></head><body>
-<h1>LegacyLift AI verification report</h1>
-<p class="muted">Program ${esc(spec.program)} · generated ${esc(new Date().toLocaleString())} · Java source: ${esc(origin)}${run.runId ? ` · run ${esc(run.runId)}` : ''}</p>
-<h2 class="${s.passed === s.total ? 'ok' : 'bad'}">${s.passed === s.total ? 'Behaviour preserved' : 'Behaviour changed'}: ${s.passed}/${s.total} tests passed, ${s.failed} failed, ${s.unverified} unverified</h2>
-<p>Each test ran the original COBOL program (compiled with GnuCOBOL) and the Java translation on identical inputs. The COBOL output is the ground truth. <b>This verifies the listed test cases only; it is not a proof of equivalence for every input.</b></p>
-${attempts ? `<h3>Correction history</h3><ol>${attempts}</ol>` : ''}
-<h3>Test results</h3><table><tr><th>Test</th><th>Input (${esc(spec.inputs.join(', '))})</th><th>COBOL</th><th>Java</th><th>Result</th><th>Note</th></tr>${rows}</table>
-<h3>Business and precision rules (rule-based extraction, traced to source lines)</h3><table><tr><th>ID</th><th>Kind</th><th>When</th><th>Action</th><th>Lines</th></tr>${rules}</table>
-${run.approval ? `<h3>Human review</h3><p>Approved by ${esc(run.approval.reviewer)} on ${esc(new Date(run.approval.at).toLocaleString())}.</p>` : '<h3>Human review</h3><p>Not yet approved.</p>'}
-<h3>COBOL source</h3><pre>${esc(cobolSource)}</pre>
-<h3>Java translation</h3><pre>${esc(run.javaSource || '')}</pre>
-<p class="muted">LegacyLift AI · CODERED'26 · Niveus Technologies PS01 · Team CognitiveCrew</p></body></html>`;
-}
-
 // ---------- wire up ----------
 $('btn-convert').addEventListener('click', () => startRun('convert'));
 $('btn-replay').addEventListener('click', () => startRun('replay'));
 $('btn-reference').addEventListener('click', () => startRun('reference'));
 $('btn-buggy').addEventListener('click', () => startRun('buggy'));
-$('btn-report').addEventListener('click', () => download(`legacylift-${state.detail.spec.program}-report.html`, reportHtml(), 'text/html'));
-$('btn-json').addEventListener('click', () => download(`legacylift-${state.detail.spec.program}-results.json`, JSON.stringify({ program: state.detail.spec.program, mode: state.run.mode, model: state.run.model, runId: state.run.runId, summary: state.run.summary, cases: state.run.cases, attempts: state.run.attempts, approval: state.run.approval || null }, null, 2), 'application/json'));
+$('btn-report').addEventListener('click', () => window.open(`/api/runs/${encodeURIComponent(state.run.id)}/report`, '_blank', 'noopener'));
+$('btn-json').addEventListener('click', () => { location.href = `/api/runs/${encodeURIComponent(state.run.id)}/report.json`; });
+$('opt-failonly').addEventListener('change', applyFilter);
 $('approve-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const reviewer = $('reviewer').value.trim();
@@ -421,7 +440,7 @@ $('approve-form').addEventListener('submit', async (e) => {
     state.run.approval = a;
     setStep('approve', 'done');
     $('btn-approve').disabled = true;
-    setMsg('approve-msg', `Approved by ${a.reviewer}. Saved to generated/${state.detail.spec.program}/approvals.json.`, 'ok');
+    setMsg('approve-msg', `Approved by ${a.reviewer}. Saved to generated/${state.detail.spec.program}/approvals.json. The report now shows the approval.`, 'ok');
   } catch (err) {
     setMsg('approve-msg', err.message, 'err');
   }

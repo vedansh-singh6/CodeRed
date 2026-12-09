@@ -93,16 +93,21 @@
 
     <section class="card" id="results-card" hidden>
       <div class="card-head"><h2>Verification</h2><span class="tag">COBOL output is the ground truth</span></div>
-      <div class="verdict" id="verdict"></div>
+      <div class="banner" id="verdict" role="status" aria-live="polite"></div>
+      <div class="segbar" id="segbar" aria-hidden="true"></div>
+      <div class="mismatch" id="mismatch"></div>
+      <div class="results-tools">
+        <label class="check"><input type="checkbox" id="opt-failonly"> Show failing tests only</label>
+      </div>
       <div class="table-wrap">
         <table class="results">
-          <thead><tr><th>Test</th><th>Input</th><th>COBOL</th><th>Java</th><th>Result</th><th>Why it matters</th></tr></thead>
+          <thead><tr><th>Test</th><th>Input</th><th>Expected · COBOL</th><th>Actual · Java</th><th>Result</th><th>Why it matters</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
       <p class="disclaimer">Verified against these test cases only. This is not a proof that the two programs are equivalent for every input.</p>
       <div class="actions">
-        <button class="btn-ghost sm" id="btn-report" disabled>Download report (HTML)</button>
+        <button class="btn-white sm" id="btn-report" disabled title="Opens a printable report for this run. Use Save as PDF in the print dialog.">Open verification report</button>
         <button class="btn-ghost sm" id="btn-json" disabled>Download raw results (JSON)</button>
         <form class="approve" id="approve-form">
           <input id="reviewer" placeholder="Reviewer name" maxlength="80" aria-label="Reviewer name" required>

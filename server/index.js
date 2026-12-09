@@ -10,6 +10,7 @@ const path = require('path');
 const { analyze } = require('../harness/analyze');
 const core = require('../harness/core');
 const gemini = require('../harness/gemini');
+const { buildReport } = require('../harness/report');
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOT = core.ROOT;
@@ -45,6 +46,30 @@ function sampleIds() {
 function sampleDir(id) {
   if (!/^[A-Z0-9_-]+$/i.test(id || '') || !sampleIds().includes(id)) throw Object.assign(new Error(`unknown sample '${id}'`), { status: 404 });
   return path.join(SAMPLES, id);
+}
+// Installed tool versions (for the health chips and the report), cached for a minute.
+let toolCache = null;
+async function toolVersions(fresh = false) {
+  if (!fresh && toolCache && Date.now() - toolCache.at < 60000) return toolCache.value;
+  const check = async (cmd, args) => {
+    try {
+      const r = await core.runProc(cmd, args, { timeout: 15000 });
+      return { ok: r.status === 0, version: (r.stdout + r.stderr).split(/\r?\n/).find((l) => l.trim() && !l.startsWith('Picked up')) || '' };
+    } catch (e) {
+      return { ok: false, version: e.message };
+    }
+  };
+  const [cobc, javac, java] = await Promise.all([check('cobc', ['--version']), check('javac', ['-version']), check('java', ['-version'])]);
+  toolCache = { at: Date.now(), value: { cobc, javac, java } };
+  return toolCache.value;
+}
+function approvalsFor(id) {
+  const f = path.join(GENERATED, id, 'approvals.json');
+  try {
+    return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : [];
+  } catch {
+    return [];
+  }
 }
 function latestRun(id) {
   const f = path.join(GENERATED, id, 'latest', 'run.json');
@@ -120,21 +145,13 @@ async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
 
   if (req.method === 'GET' && parts[0] === 'health') {
-    const check = async (cmd, args) => {
-      try {
-        const r = await core.runProc(cmd, args, { timeout: 15000 });
-        return { ok: r.status === 0, version: (r.stdout + r.stderr).split(/\r?\n/).find((l) => l.trim() && !l.startsWith('Picked up')) || '' };
-      } catch (e) {
-        return { ok: false, version: e.message };
-      }
-    };
     let ai;
     try {
       ai = { ok: true, model: gemini.config().model };
     } catch (e) {
       ai = { ok: false, model: process.env.GEMINI_MODEL || gemini.DEFAULT_MODEL, message: 'GEMINI_API_KEY is not set' };
     }
-    const [cobc, javac, java] = await Promise.all([check('cobc', ['--version']), check('javac', ['-version']), check('java', ['-version'])]);
+    const { cobc, javac, java } = await toolVersions(true);
     return send(res, 200, { cobc, javac, java, gemini: ai, node: process.version });
   }
 
@@ -191,6 +208,34 @@ async function api(req, res, url) {
       list.push({ runId: job.result.runId || job.result.replayOf || null, mode: job.mode, summary: job.result.report.summary, ...job.approval });
       fs.writeFileSync(file, JSON.stringify(list, null, 2));
       return send(res, 200, job.approval);
+    }
+
+    // Verification report built from this run's real record. HTML prints to PDF from the browser.
+    if (req.method === 'GET' && (parts[2] === 'report' || parts[2] === 'report.json')) {
+      if (job.status !== 'done' || !job.result?.report) throw Object.assign(new Error('the report is available once the run has finished with results'), { status: 400 });
+      const dir = sampleDir(job.sample);
+      const { spec, cobolSource } = core.loadSample(dir);
+      const javaEv = [...job.events].reverse().find((e) => e.type === 'java');
+      if (parts[2] === 'report.json') {
+        const { clients, events, ...rest } = job;
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="legacylift-${spec.program}-run${job.id}.json"` });
+        return res.end(JSON.stringify({ ...rest, javaSource: javaEv?.data?.source || null, model: javaEv?.data?.model || null, events }, null, 2));
+      }
+      const t = await toolVersions();
+      const html = buildReport({
+        job,
+        spec,
+        cobolSource,
+        analysis: analyze(cobolSource),
+        env: { cobc: t.cobc.ok ? t.cobc.version : 'not found', java: t.java.ok ? t.java.version : 'not found' },
+        approvals: approvalsFor(job.sample),
+      });
+      // Keep a copy on disk so the report survives a server restart.
+      const out = path.join(GENERATED, job.sample, 'reports', `${job.startedAt.replace(/[:.]/g, '-')}-${job.mode}-run${job.id}.html`);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, html);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(html);
     }
 
     if (req.method === 'GET' && !parts[2]) {
