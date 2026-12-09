@@ -11,7 +11,8 @@
     "demo:bug:loan": "node harness/verify.js samples/LOANSCHD --java samples/LOANSCHD/buggy/Main.java",
     "convert": "node harness/convert.js",
     "convert:fix": "node harness/convert.js samples/INTCALC --fix",
-    "test": "node --test test/harness.test.js test/app.test.js"
+    "test": "node --test test/harness.test.js test/app.test.js && npm run test:features",
+    "test:features": "node --test test/ghost.test.js test/shadow.test.js"
   },
   "engines": {
     "node": ">=18"

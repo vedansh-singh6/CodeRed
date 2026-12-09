@@ -203,6 +203,7 @@ footer{margin-top:34px;padding-top:12px;border-top:1px solid var(--line);font-si
   <div><dt>Correction rounds</dt><dd>${job.mode === 'convert' || job.mode === 'replay' ? `${Math.max(0, attempts.filter((a) => a.summary).length - 1)} (${attempts.length} Gemini call${attempts.length === 1 ? '' : 's'})` : 'not applicable'}</dd></div>
 </dl>
 <p class="sub">${esc(mode.detail)}</p>
+${job.ghost ? `<div class="callout"><b>Ghost Logic elimination.</b> Gemini translated a cleaned copy of the COBOL: ${esc(job.ghost.approved.join(', '))} ${job.ghost.approved.length === 1 ? 'was' : 'were'} removed after human review${job.ghost.reviewer ? ` by ${esc(job.ghost.reviewer)}` : ''} (cleaned copy ${esc(job.ghost.cleanId)}). The tests below still compare the Java against the <b>original</b> COBOL, including the removed code.</div>` : ''}
 
 <h3><span class="n">1</span>Method</h3>
 <p class="sub" style="color:var(--ink)">The original COBOL program was compiled with GnuCOBOL and the Java translation with javac. Both were run on the same ${s.total} inputs and their printed outputs compared field by field after normalising number formatting (leading zeros, sign position, trailing decimal zeros). <b>The COBOL output is the expected result.</b> A test passes only if every output field matches.</p>

@@ -18,6 +18,8 @@ LegacyLift AI converts a COBOL program to Java, then proves the Java behaves the
 | Workspace web app wired to the real pipeline (`npm start`) | Done |
 | Human approval of a verified translation (saved locally) | Done |
 | Verification report (HTML, prints to PDF) | Done |
+| Ghost Logic Eliminator (potential dead code, human review, eliminate and verify) | Done, demo program `ACCTFEE` |
+| Shadow Mode (COBOL and Java side by side on synthetic requests) | Done, synthetic simulation only |
 | Login, user roles, database | Not in the Round 2 prototype (runs are saved as JSON under `generated/`) |
 | Docker sandbox, multi-file and ZIP projects, dependency graph | Roadmap |
 
@@ -49,6 +51,14 @@ In the workspace you pick a program, read the extracted rules (click one to high
 | Wrong translation demo | A plausible translation written by the team, not a Gemini output (INTCALC and LOANSCHD) | No |
 
 After a run, the Verification card shows a large pass/fail banner, one bar segment per test, and a list of mismatches (click one to jump to its row). **Open verification report** opens a printable report for that run (`/api/runs/<id>/report`): program, mode, model, timestamps, tool versions, a field-by-field expected (COBOL) vs actual (Java) table, the correction loop, analyzer findings, approval status, run timeline and SHA-256 hashes of both sources. Press "Save as PDF / Print" on that page to get a PDF. A copy is also written to `generated/<PROGRAM>/reports/`.
+
+## Ghost Logic Eliminator and Shadow Mode
+
+The product story: understand, find ghost logic, modernize, verify, shadow test, then a human decides on cutover. Both features are extra cards in the workspace and reuse the existing verifier. Neither changes the four run modes.
+
+**Ghost Logic** (card under Business rules, off until you press Scan). It reports *potential* dead or unused logic, each with line numbers, evidence and a confidence level: paragraphs no PERFORM or GO TO can reach, fields nothing uses (or only dead code uses), and IF branches behind a switch whose VALUE never changes. Evidence includes a GnuCOBOL build with tracing (`cobc -ftraceall`) run on every test case. You approve or reject each finding. **Eliminate and Verify** writes a cleaned copy to `generated/<PROGRAM>/ghost/<time>/` and runs the original and cleaned COBOL on every test case with the existing verifier. If behaviour is preserved, **Modernize the cleaned COBOL with Gemini** sends the cleaned copy to Gemini, and the Java is still verified against the original COBOL. The demo program is `samples/ghost/ACCTFEE` (legacy code planted on purpose); the four main samples have no findings.
+
+**Shadow Mode** (card under Verification). After any run, it runs the COBOL and that run's Java on a batch of SYNTHETIC requests (default 200, seeded so a batch can be reproduced). Inputs stay inside the ranges and decimal places of the sample's test cases, with extra requests near test values and rule thresholds. It shows matches, mismatches, agreement and, per mismatch, COBOL vs Java and the exact difference. **Investigate** links back to the COBOL lines, precision rules and the run's verification report. **Promote to test case** saves the input to `generated/<PROGRAM>/promoted-tests.json` (tests.json format, the sample itself is not edited), and later shadow runs replay those cases first. No real traffic is processed and nothing is switched over.
 
 The overview page's pipeline panel is an animated illustration and says so. Everything in the workspace comes from real runs.
 
@@ -94,6 +104,8 @@ harness/gemini.js        minimal Gemini REST client (reads GEMINI_API_KEY)
 harness/analyze.js       rule-based COBOL analysis: fields, PIC precision, business rules with line numbers
 harness/core.js          async, event-emitting pipeline used by the server
 harness/report.js        verification report (HTML, print-to-PDF) built from a finished run
+harness/ghost.js         Ghost Logic: potential dead code, coverage evidence, cleaned copy
+harness/shadow.js        Shadow Mode: synthetic request batch, differences, promoted regression cases
 server/index.js          local server: website, workspace and JSON + Server-Sent Events API
 website/                 overview page (index.html) and workspace (app.html)
 test/                    offline tests (node --test), Gemini mocked
@@ -102,6 +114,7 @@ samples/<PROGRAM>/
   Main.java              reference Java translation
   tests.json             inputs, output names and boundary cases
   buggy/Main.java        (INTCALC, LOANSCHD) a wrong translation for the demo, written by the team
+samples/ghost/ACCTFEE/   Ghost Logic demo program (same layout), kept apart from the main samples
 ```
 
 ## I/O contract
