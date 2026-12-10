@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="features.css">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23000'/%3E%3Cpath d='M10 8v16h12' stroke='%2337e2a0' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body class="app-body">
@@ -86,6 +87,12 @@
       </section>
     </div>
 
+    <section class="card" id="ghost-card">
+      <div class="card-head"><h2>Ghost logic</h2><span class="tag">before modernization · potential findings · human review</span></div>
+      <p class="card-sub">Finds legacy code that may no longer affect results: paragraphs nothing calls, fields nothing uses, branches that can never be taken. Nothing is removed unless you approve it, and every elimination is checked with the same verifier: <b>remove legacy code without changing behaviour</b>.</p>
+      <div id="ghost-body"></div>
+    </section>
+
     <section class="card" id="attempts-card" hidden>
       <div class="card-head"><h2>Correction timeline</h2><span class="tag" id="attempts-tag"></span></div>
       <ol class="attempts" id="attempts"></ol>
@@ -117,6 +124,12 @@
       <div class="run-msg" id="approve-msg" role="status"></div>
     </section>
 
+    <section class="card" id="shadow-card">
+      <div class="card-head"><h2>Shadow mode</h2><span class="tag warn">after verification · before cutover · SYNTHETIC requests only</span></div>
+      <p class="card-sub">Runs the legacy COBOL and the Java above side by side on a batch of synthetic requests and records every match and mismatch, the way a bank shadows a new service before switching over. This is a simulation: no real or production traffic is processed, and nothing is ever switched over.</p>
+      <div id="shadow-body"></div>
+    </section>
+
     <details class="card log-card">
       <summary>Live event log</summary>
       <pre class="log" id="log"></pre>
@@ -125,5 +138,7 @@
 </main>
 
 <script src="app.js"></script>
+<script src="ghost.js"></script>
+<script src="shadow.js"></script>
 </body>
 </html>

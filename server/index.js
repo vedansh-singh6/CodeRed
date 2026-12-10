@@ -11,12 +11,17 @@ const { analyze } = require('../harness/analyze');
 const core = require('../harness/core');
 const gemini = require('../harness/gemini');
 const { buildReport } = require('../harness/report');
+const ghost = require('../harness/ghost');
+const shadow = require('../harness/shadow');
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOT = core.ROOT;
 const WEB = path.join(ROOT, 'website');
 const SAMPLES = path.join(ROOT, 'samples');
 const GENERATED = path.join(ROOT, 'generated');
+// Ghost Logic demo programs live apart from the main samples (samples/ghost/<ID>), so the
+// main sample list and its tests stay exactly as they were.
+const GHOST_SAMPLES = path.join(SAMPLES, 'ghost');
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 // ---------- helpers ----------
@@ -43,9 +48,19 @@ function readBody(req, limit = 200000) {
 function sampleIds() {
   return fs.readdirSync(SAMPLES).filter((d) => fs.existsSync(path.join(SAMPLES, d, 'tests.json'))).sort();
 }
+function ghostSampleIds() {
+  if (!fs.existsSync(GHOST_SAMPLES)) return [];
+  return fs.readdirSync(GHOST_SAMPLES).filter((d) => fs.existsSync(path.join(GHOST_SAMPLES, d, 'tests.json'))).sort();
+}
 function sampleDir(id) {
+  if (/^[A-Z0-9_-]+$/i.test(id || '') && ghostSampleIds().includes(id) && !sampleIds().includes(id)) return path.join(GHOST_SAMPLES, id);
   if (!/^[A-Z0-9_-]+$/i.test(id || '') || !sampleIds().includes(id)) throw Object.assign(new Error(`unknown sample '${id}'`), { status: 404 });
   return path.join(SAMPLES, id);
+}
+function sampleSummary(id, dir) {
+  const { spec } = core.loadSample(dir);
+  const last = latestRun(id);
+  return { id, program: spec.program, inputs: spec.inputs, outputs: spec.outputs, cases: spec.cases.length, hasBuggy: fs.existsSync(path.join(dir, 'buggy', 'Main.java')), lastGeminiRun: last ? { runId: last.runId, verified: last.verified, summary: last.report?.summary } : null };
 }
 // Installed tool versions (for the health chips and the report), cached for a minute.
 let toolCache = null;
@@ -244,6 +259,127 @@ async function api(req, res, url) {
     }
   }
 
+  if (parts[0] === 'ghost') return ghostApi(req, res, parts.slice(1));
+  if (parts[0] === 'shadow') return shadowApi(req, res, parts.slice(1));
+
+  throw Object.assign(new Error('not found'), { status: 404 });
+}
+
+// ---------- Ghost Logic Eliminator (additive routes, off unless the user asks) ----------
+// GET  /api/ghost                 the Ghost Logic demo programs (same shape as /api/samples)
+// GET  /api/ghost/:id             scan a program: potential ghost logic with evidence (nothing is changed)
+// POST /api/ghost/:id/eliminate   { approve: [ids], reject: [ids], reviewer } -> run: cleaned COBOL vs original COBOL
+// POST /api/ghost/:id/modernize   { clean, fix } -> run: Gemini converts the cleaned COBOL, verified against the original
+const ghostScans = new Map(); // sample id -> { hash, result }
+async function ghostScan(id) {
+  const dir = sampleDir(id);
+  const { spec, cobolPath, cobolSource } = core.loadSample(dir);
+  const hash = require('crypto').createHash('sha256').update(cobolSource).digest('hex');
+  const cached = ghostScans.get(id);
+  if (cached && cached.hash === hash) return cached.result;
+  const coverage = await ghost.traceCoverage(cobolPath, spec.cases, core.runProc);
+  const result = { id, program: spec.program, ...ghost.scan(cobolSource, { coverage }), sha256: hash };
+  ghostScans.set(id, { hash, result });
+  return result;
+}
+async function ghostApi(req, res, parts) {
+  if (req.method === 'GET' && !parts[0]) return send(res, 200, ghostSampleIds().map((id) => ({ ...sampleSummary(id, path.join(GHOST_SAMPLES, id)), ghostDemo: true })));
+  const id = parts[0];
+  const dir = sampleDir(id);
+  if (req.method === 'GET' && !parts[1]) return send(res, 200, await ghostScan(id));
+
+  if (req.method === 'POST' && parts[1] === 'eliminate') {
+    const body = await readBody(req);
+    const scan = await ghostScan(id);
+    const approve = Array.isArray(body.approve) ? body.approve.map(String) : [];
+    const reject = Array.isArray(body.reject) ? body.reject.map(String) : [];
+    const reviewer = String(body.reviewer || '').trim().slice(0, 80);
+    const { cobolSource, spec } = core.loadSample(dir);
+    const cleaned = ghost.eliminate(cobolSource, scan.findings, approve); // throws 400 on a bad selection
+    const cleanId = new Date().toISOString().replace(/[:.]/g, '-');
+    const outDir = path.join(GENERATED, id, 'ghost', cleanId);
+    fs.mkdirSync(outDir, { recursive: true });
+    const cleanedPath = path.join(outDir, `${spec.program}.cbl`);
+    fs.writeFileSync(cleanedPath, cleaned.cleanedSource);
+    const decision = { cleanId, reviewer: reviewer || null, approved: cleaned.eliminated, rejected: reject, removedLines: cleaned.removed.length, at: new Date().toISOString() };
+    fs.writeFileSync(path.join(outDir, 'decisions.json'), JSON.stringify({ ...decision, findings: scan.findings, removed: cleaned.removed }, null, 2));
+    const job = startJob({ sample: id, mode: 'ghost', ghost: decision }, async (emit) => {
+      emit('ghost-clean', { ...decision, cleanedSource: cleaned.cleanedSource, removed: cleaned.removed });
+      emit('stage', { stage: 'verify', round: 0 });
+      // The existing verifier: original COBOL (the oracle) vs the cleaned COBOL, on every test case.
+      const comparison = await core.verifyAsync(dir, cleanedPath, emit, { candidate: 'cobol' });
+      const preserved = comparison.summary.passed === comparison.summary.total;
+      const result = { ghost: { ...decision, preserved }, comparison };
+      fs.writeFileSync(path.join(outDir, 'verification.json'), JSON.stringify(result, null, 2));
+      emit('ghost-verified', { preserved, summary: comparison.summary, cleanId });
+      return result;
+    });
+    return send(res, 202, { id: job.id, clean: cleanId });
+  }
+
+  if (req.method === 'POST' && parts[1] === 'modernize') {
+    const body = await readBody(req);
+    const cleanId = String(body.clean || '');
+    const outDir = path.join(GENERATED, id, 'ghost', cleanId);
+    if (!/^[0-9TZ-]+$/.test(cleanId) || !fs.existsSync(path.join(outDir, 'verification.json'))) throw Object.assign(new Error('run Eliminate and Verify first'), { status: 400 });
+    const verification = JSON.parse(fs.readFileSync(path.join(outDir, 'verification.json'), 'utf8'));
+    if (!verification.ghost.preserved) throw Object.assign(new Error('the cleaned COBOL did not match the original on every test, so it is not sent for modernization'), { status: 400 });
+    gemini.config(); // fail fast with a clear message if the key is missing
+    const { spec } = core.loadSample(dir);
+    const cleanedSource = fs.readFileSync(path.join(outDir, `${spec.program}.cbl`), 'utf8');
+    const job = startJob({ sample: id, mode: 'convert', fix: !!body.fix, ghost: verification.ghost }, (emit) => core.convertAsync(dir, { fix: !!body.fix, cobolSource: cleanedSource }, emit));
+    return send(res, 202, { id: job.id });
+  }
+  throw Object.assign(new Error('not found'), { status: 404 });
+}
+
+// ---------- Shadow Mode (additive routes; synthetic inputs only) ----------
+// POST /api/shadow                   { run, count, seed } -> run: COBOL and that run's Java on a synthetic batch
+// POST /api/shadow/:id/promote       { request } -> save a mismatch as a regression case (tests.json case format)
+async function shadowApi(req, res, parts) {
+  if (req.method === 'POST' && !parts[0]) {
+    const body = await readBody(req);
+    const source = jobs.get(String(body.run || ''));
+    if (!source || source.mode === 'shadow' || source.mode === 'ghost') throw Object.assign(new Error('pick a finished verification run to shadow test'), { status: 400 });
+    if (source.status !== 'done' || !source.result?.report) throw Object.assign(new Error('the run has to finish verification first'), { status: 400 });
+    const javaEv = [...source.events].reverse().find((e) => e.type === 'java');
+    if (!javaEv?.data?.source) throw Object.assign(new Error('that run has no Java translation'), { status: 400 });
+    const dir = sampleDir(source.sample);
+    const { spec, cobolSource } = core.loadSample(dir);
+    const count = Math.max(1, Math.min(500, Number(body.count) || 200));
+    const seed = Number.isFinite(Number(body.seed)) && body.seed !== '' && body.seed != null ? Number(body.seed) >>> 0 : 2026;
+    const promoted = shadow.loadPromoted(GENERATED, source.sample);
+    const synthetic = shadow.synthesize(spec, analyze(cobolSource), { count, seed });
+    const cases = [...promoted.cases.map((c) => ({ ...c, regression: true })), ...synthetic];
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const outDir = path.join(GENERATED, source.sample, 'shadow', stamp);
+    fs.mkdirSync(outDir, { recursive: true });
+    const javaPath = path.join(outDir, 'Main.java');
+    fs.writeFileSync(javaPath, javaEv.data.source);
+    const meta = { synthetic: true, seed, requests: synthetic.length, regression: promoted.cases.length, sourceRun: source.id, sourceMode: source.mode, sourceVerified: !!source.result.verified, model: javaEv.data.model || null };
+    const job = startJob({ sample: source.sample, mode: 'shadow', shadow: meta }, async (emit) => {
+      emit('shadow-start', { ...meta, total: cases.length });
+      emit('stage', { stage: 'verify', round: 0 });
+      // The existing verifier, fed the synthetic batch in place of the sample's test cases.
+      const report = await core.verifyAsync(dir, javaPath, emit, { cases });
+      const result = { shadow: { ...meta, ...shadow.summarize(report, cases) } };
+      fs.writeFileSync(path.join(outDir, 'shadow.json'), JSON.stringify(result, null, 2));
+      emit('shadow-done', { ...result.shadow, rows: undefined });
+      return result;
+    });
+    return send(res, 202, { id: job.id });
+  }
+  if (req.method === 'POST' && parts[0] && parts[1] === 'promote') {
+    const job = jobs.get(parts[0]);
+    if (!job || job.mode !== 'shadow' || job.status !== 'done') throw Object.assign(new Error('unknown or unfinished shadow run'), { status: 404 });
+    const body = await readBody(req);
+    const row = job.result.shadow.rows.find((r) => r.id === String(body.request || ''));
+    if (!row) throw Object.assign(new Error('unknown request'), { status: 404 });
+    if (row.result === 'PASS') throw Object.assign(new Error('only a mismatch can be promoted'), { status: 400 });
+    const { spec } = core.loadSample(sampleDir(job.sample));
+    const saved = shadow.promote(GENERATED, job.sample, spec, row, `shadow run #${job.id}`);
+    return send(res, 200, saved);
+  }
   throw Object.assign(new Error('not found'), { status: 404 });
 }
 

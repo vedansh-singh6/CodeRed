@@ -67,15 +67,20 @@ function loadSample(sampleDir) {
 }
 
 // Run COBOL and Java on every case. Emits: compile, case, summary.
-async function verifyAsync(sampleDir, javaSrc, emit = () => {}) {
-  const { spec, cobolPath } = loadSample(sampleDir);
+// Optional, used by Ghost Logic and Shadow Mode only (defaults keep the behaviour above):
+//   candidate: 'cobol' runs a second COBOL program (the cleaned copy) in place of the Java,
+//   cases: a list in the tests.json case format, in place of the sample's own cases.
+async function verifyAsync(sampleDir, javaSrc, emit = () => {}, { candidate = 'java', cases } = {}) {
+  const loaded = loadSample(sampleDir);
+  const { cobolPath } = loaded;
+  const spec = cases ? { ...loaded.spec, cases } : loaded.spec;
   const work = fs.mkdtempSync(path.join(os.tmpdir(), `legacylift-${spec.program}-`));
   const cobDir = path.join(work, 'cobol');
   const javDir = path.join(work, 'java');
   fs.mkdirSync(cobDir);
   fs.mkdirSync(javDir);
   try {
-    const [cob, jav] = await Promise.all([compileCobol(cobolPath, cobDir), compileJava(javaSrc, javDir)]);
+    const [cob, jav] = await Promise.all([compileCobol(cobolPath, cobDir), candidate === 'cobol' ? compileCobol(javaSrc, javDir) : compileJava(javaSrc, javDir)]);
     emit('compile', { cobol: cob.ok ? 'ok' : cob.log, java: jav.ok ? 'ok' : jav.log });
 
     const report = {
@@ -94,7 +99,7 @@ async function verifyAsync(sampleDir, javaSrc, emit = () => {}) {
         const stdin = tc.input.join('\n') + '\n';
         const [c, j] = await Promise.all([
           runProc(cob.exe, [], { input: stdin }),
-          runProc('java', ['-cp', jav.classDir, 'Main'], { input: stdin }),
+          candidate === 'cobol' ? runProc(jav.exe, [], { input: stdin }) : runProc('java', ['-cp', jav.classDir, 'Main'], { input: stdin }),
         ]);
         row.cobol = lines(c.stdout);
         row.java = lines(j.stdout);
@@ -124,8 +129,11 @@ async function verifyAsync(sampleDir, javaSrc, emit = () => {}) {
 
 // Gemini conversion + compile check + verification + optional correction loop.
 // Emits: stage, ai-request, java, compile-check, attempt, plus verifyAsync events, done.
-async function convertAsync(sampleDir, { fix = false, fixRounds = 3, compileRetries = 2, generate = gemini.generate } = {}, emit = () => {}) {
-  const { spec, cobolSource } = loadSample(sampleDir);
+// cobolSource (optional, Ghost Logic only): send this source to Gemini instead of the sample's
+// own file, for example a cleaned copy. Verification still uses the sample's original COBOL as the oracle.
+async function convertAsync(sampleDir, { fix = false, fixRounds = 3, compileRetries = 2, generate = gemini.generate, cobolSource: sourceOverride } = {}, emit = () => {}) {
+  const { spec, cobolSource: original } = loadSample(sampleDir);
+  const cobolSource = sourceOverride || original;
   const runId = new Date().toISOString().replace(/[:.]/g, '-');
   const runDir = path.join(ROOT, 'generated', spec.program, runId);
   fs.mkdirSync(runDir, { recursive: true });

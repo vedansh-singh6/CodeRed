@@ -1,0 +1,17 @@
+{
+  "program": "ACCTFEE",
+  "inputs": ["balance", "transactions", "age_months"],
+  "outputs": ["maintenance_fee", "transaction_fee", "total_fee"],
+  "cases": [
+    { "id": "T-01", "input": ["1234.57", "12", "24"], "note": "fee scales down with balance, rounded" },
+    { "id": "T-02", "input": ["4999.99", "20", "24"], "note": "boundary: just below the 5000 waiver" },
+    { "id": "T-03", "input": ["5000.00", "21", "24"], "note": "boundary: 5000 waives the fee; first paid transaction" },
+    { "id": "T-04", "input": ["0.00", "0", "24"], "note": "empty account pays the full 12.00" },
+    { "id": "T-05", "input": ["2500.00", "35", "5"], "note": "boundary: new account (under 6 months) is waived" },
+    { "id": "T-06", "input": ["2500.00", "35", "6"], "note": "boundary: 6 months is no longer new" },
+    { "id": "T-07", "input": ["3333.33", "19", "120"], "note": "rounding: 12 - 4.999995 = 7.000005" },
+    { "id": "T-08", "input": ["1000.03", "100", "36"], "note": "rounding half up: 10.499955 and 80 paid transactions" },
+    { "id": "T-09", "input": ["750000.00", "250", "300"], "note": "large balance, many transactions" },
+    { "id": "T-10", "input": ["4321.99", "20", "0"], "note": "brand-new account, free-transaction boundary" }
+  ]
+}

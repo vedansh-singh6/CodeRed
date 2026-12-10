@@ -59,9 +59,14 @@ async function loadHealth() {
 }
 
 // ---------- samples ----------
+// The main samples plus the Ghost Logic demo programs (served by a separate, additive route).
+async function fetchSamples() {
+  const [main, extra] = await Promise.all([api('/api/samples'), api('/api/ghost').catch(() => [])]);
+  return [...main, ...extra];
+}
 async function loadSamples() {
   try {
-    state.samples = await api('/api/samples');
+    state.samples = await fetchSamples();
   } catch (e) {
     $('programs').innerHTML = `<div class="empty">Could not load programs: ${esc(e.message)}. Start the server with <code>npm start</code>.</div>`;
     return;
@@ -74,7 +79,7 @@ async function loadSamples() {
 
 // Refresh the sidebar (for example the "verified" badge) without resetting the current run.
 async function refreshSamples() {
-  state.samples = await api('/api/samples');
+  state.samples = await fetchSamples();
   if (state.sample) state.sample = state.samples.find((s) => s.id === state.sample.id) || state.sample;
   renderSampleList();
   updateButtons();
@@ -83,7 +88,7 @@ async function refreshSamples() {
 function renderSampleList() {
   $('programs').innerHTML = state.samples
     .map((s) => `<button class="prog-btn" role="listitem" data-id="${esc(s.id)}" aria-selected="false">
-        ${s.lastGeminiRun?.verified ? '<span class="badge">verified</span>' : ''}
+        ${s.lastGeminiRun?.verified ? '<span class="badge">verified</span>' : ''}${s.ghostDemo ? '<span class="badge ghost-badge">ghost logic demo</span>' : ''}
         <b>${esc(s.program)}.cbl</b><small>${s.inputs.length} in → ${s.outputs.length} out · ${s.cases} tests</small></button>`)
     .join('');
   document.querySelectorAll('.prog-btn').forEach((b) => {
@@ -114,6 +119,7 @@ async function selectSample(id) {
   resetRun();
   setStep('analyze', 'done');
   updateButtons();
+  document.dispatchEvent(new CustomEvent('ll:sample'));
 }
 
 function renderRules(a) {
@@ -180,6 +186,7 @@ function resetRun() {
   $('btn-report').disabled = $('btn-json').disabled = $('btn-approve').disabled = true;
   setMsg('run-msg', '');
   setMsg('approve-msg', '');
+  document.dispatchEvent(new CustomEvent('ll:reset'));
 }
 function setMsg(id, text, kind) {
   $(id).textContent = text;
@@ -205,7 +212,9 @@ const ORIGIN = {
   replay: (m) => [`saved Gemini output${m ? ' · ' + m : ''}`, ''],
 };
 
-async function startRun(mode) {
+// via (optional, Ghost Logic only): { url, body } to start the run from another route,
+// for example a Gemini conversion of a cleaned COBOL copy. Events are handled the same way.
+async function startRun(mode, via) {
   if (!state.sample) return;
   resetRun();
   setStep('analyze', 'done');
@@ -216,7 +225,7 @@ async function startRun(mode) {
   if (mode !== 'convert') { setStep('convert', 'skip'); setStep('correct', 'skip'); }
   let id;
   try {
-    ({ id } = await api('/api/runs', { method: 'POST', body: JSON.stringify({ sample: state.sample.id, mode, fix }) }));
+    ({ id } = await api(via?.url || '/api/runs', { method: 'POST', body: JSON.stringify(via?.body || { sample: state.sample.id, mode, fix }) }));
   } catch (e) {
     state.run.status = 'error';
     setMsg('run-msg', e.message, 'err');
@@ -413,6 +422,7 @@ function renderAttempts(list, saved) {
 function finishRun() {
   const run = state.run;
   updateButtons();
+  document.dispatchEvent(new CustomEvent('ll:run-finished'));
   if (run.status !== 'done' || !run.summary) return;
   const ok = run.summary.passed === run.summary.total;
   $('btn-report').disabled = $('btn-json').disabled = false;
