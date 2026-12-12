@@ -1,0 +1,19 @@
+# Render Blueprint: one free Docker web service for the LegacyLift AI demo.
+# GEMINI_API_KEY is entered in the Render dashboard (sync: false), never committed.
+services:
+  - type: web
+    name: legacylift-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: PREWARM_REPLAYS
+        value: "1"
+      - key: PUBLIC_DEMO
+        value: "1"

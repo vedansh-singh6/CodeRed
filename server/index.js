@@ -13,6 +13,7 @@ const gemini = require('../harness/gemini');
 const { buildReport } = require('../harness/report');
 const ghost = require('../harness/ghost');
 const shadow = require('../harness/shadow');
+const deploy = require('./deploy');
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOT = core.ROOT;
@@ -96,6 +97,7 @@ const jobs = new Map();
 let nextJob = 1;
 function startJob(meta, work) {
   const job = { id: String(nextJob++), ...meta, status: 'running', startedAt: new Date().toISOString(), events: [], clients: new Set(), result: null, error: null };
+  deploy.pruneJobs(jobs);
   jobs.set(job.id, job);
   const emit = (type, data) => {
     const ev = { seq: job.events.length, type, data, at: Date.now() };
@@ -124,7 +126,17 @@ function startJob(meta, work) {
 
 const MODES = {
   // Live: Gemini converts, javac checks, both programs run, outputs compared.
-  convert: (dir, opts) => (emit) => core.convertAsync(dir, { fix: !!opts.fix }, emit),
+  // On a public host with no key, or a key Google rejects, it replays the saved real Gemini run instead.
+  convert: (dir, opts, id) => async (emit) => {
+    if (!deploy.geminiStatus().usable && latestRun(id)) return MODES.replay(dir, opts, id, deploy.fallbackMessage())(emit);
+    try {
+      return await core.convertAsync(dir, { fix: !!opts.fix, generate: deploy.trackedGenerate(gemini) }, emit);
+    } catch (e) {
+      if (!e.fromGemini) throw e;
+      if (!latestRun(id)) throw new Error(`Gemini could not be used just now (${deploy.geminiStatus().reason === 'rejected' ? 'the server key was rejected' : 'quota or outage'}) and this sample has no saved Gemini run yet. "Hand-written Java" and "Wrong translation demo" still run for real.`);
+      return MODES.replay(dir, opts, id, deploy.fallbackMessage(e))(emit);
+    }
+  },
   // Hand-written reference translation: no AI, real execution and comparison.
   reference: (dir) => async (emit) => {
     const javaPath = path.join(dir, 'Main.java');
@@ -144,14 +156,14 @@ const MODES = {
   },
   // Replay the last saved Gemini translation without calling the API.
   // The COBOL and Java are still compiled and executed for real.
-  replay: (dir, opts, id) => async (emit) => {
+  replay: (dir, opts, id, fallback) => async (emit) => {
     const run = latestRun(id);
     if (!run || !run.javaSource) throw Object.assign(new Error('no saved Gemini run for this sample yet. Run "Convert with Gemini" once first.'), { status: 400 });
-    emit('replay', { runId: run.runId, attempts: run.attempts });
+    emit('replay', { runId: run.runId, attempts: run.attempts, ...(fallback ? { fallback } : {}) });
     emit('java', { source: run.javaSource, origin: 'replay', model: run.attempts?.[run.attempts.length - 1]?.model });
     emit('stage', { stage: 'verify', round: 0 });
     const report = await core.verifyAsync(dir, path.join(GENERATED, id, 'latest', 'Main.java'), emit);
-    return { report, verified: report.summary.passed === report.summary.total, replayOf: run.runId, attempts: run.attempts };
+    return { report, verified: report.summary.passed === report.summary.total, replayOf: run.runId, attempts: run.attempts, ...(fallback ? { fallback } : {}) };
   },
 };
 
@@ -166,7 +178,10 @@ async function api(req, res, url) {
     } catch (e) {
       ai = { ok: false, model: process.env.GEMINI_MODEL || gemini.DEFAULT_MODEL, message: 'GEMINI_API_KEY is not set' };
     }
-    const { cobc, javac, java } = await toolVersions(true);
+    const st = deploy.geminiStatus();
+    if (ai.ok && !st.usable) ai = { ...ai, ok: false, message: st.message, reason: st.reason };
+    if (deploy.PUBLIC) ai = { ...ai, publicDemo: true, ...(ai.ok ? {} : { message: st.message, reason: st.reason }) };
+    const { cobc, javac, java } = await toolVersions(!deploy.PUBLIC);
     return send(res, 200, { cobc, javac, java, gemini: ai, node: process.version });
   }
 
@@ -189,7 +204,8 @@ async function api(req, res, url) {
     const mode = body.mode || 'convert';
     if (!MODES[mode]) throw Object.assign(new Error(`unknown mode '${mode}'`), { status: 400 });
     const dir = sampleDir(body.sample);
-    if (mode === 'convert') gemini.config(); // fail fast with a clear message if the key is missing
+    if (mode === 'convert') deploy.guardLlm(req);
+    if (mode === 'convert' && !latestRun(body.sample)) gemini.config(); // fail fast with a clear message if the key is missing and there is nothing to fall back to
     if (mode === 'buggy' && !fs.existsSync(path.join(dir, 'buggy', 'Main.java'))) throw Object.assign(new Error('this sample has no wrong-translation demo'), { status: 400 });
     if (mode === 'replay' && !latestRun(body.sample)) throw Object.assign(new Error('no saved Gemini run for this sample yet. Run "Convert with Gemini" once first.'), { status: 400 });
     const job = startJob({ sample: body.sample, mode, fix: !!body.fix }, MODES[mode](dir, body, body.sample));
@@ -259,6 +275,14 @@ async function api(req, res, url) {
     }
   }
 
+  // Saved real Gemini run for a sample (read-only), so deploy/save-replays.js can copy it into the image.
+  if (req.method === 'GET' && parts[0] === 'replays' && parts[1]) {
+    sampleDir(parts[1]);
+    const run = latestRun(parts[1]);
+    if (!run || !run.javaSource) throw Object.assign(new Error('no saved Gemini run for this sample'), { status: 404 });
+    return send(res, 200, run);
+  }
+
   if (parts[0] === 'ghost') return ghostApi(req, res, parts.slice(1));
   if (parts[0] === 'shadow') return shadowApi(req, res, parts.slice(1));
 
@@ -324,10 +348,11 @@ async function ghostApi(req, res, parts) {
     if (!/^[0-9TZ-]+$/.test(cleanId) || !fs.existsSync(path.join(outDir, 'verification.json'))) throw Object.assign(new Error('run Eliminate and Verify first'), { status: 400 });
     const verification = JSON.parse(fs.readFileSync(path.join(outDir, 'verification.json'), 'utf8'));
     if (!verification.ghost.preserved) throw Object.assign(new Error('the cleaned COBOL did not match the original on every test, so it is not sent for modernization'), { status: 400 });
-    gemini.config(); // fail fast with a clear message if the key is missing
+    if (!deploy.geminiStatus().usable) throw Object.assign(new Error(`${deploy.geminiStatus().message.split('.')[0]}. Ghost Logic cleaning and its COBOL-vs-COBOL verification above still ran for real.`), { status: 503 });
+    deploy.guardLlm(req);
     const { spec } = core.loadSample(dir);
     const cleanedSource = fs.readFileSync(path.join(outDir, `${spec.program}.cbl`), 'utf8');
-    const job = startJob({ sample: id, mode: 'convert', fix: !!body.fix, ghost: verification.ghost }, (emit) => core.convertAsync(dir, { fix: !!body.fix, cobolSource: cleanedSource }, emit));
+    const job = startJob({ sample: id, mode: 'convert', fix: !!body.fix, ghost: verification.ghost }, (emit) => core.convertAsync(dir, { fix: !!body.fix, cobolSource: cleanedSource, generate: deploy.trackedGenerate(gemini) }, emit));
     return send(res, 202, { id: job.id });
   }
   throw Object.assign(new Error('not found'), { status: 404 });
@@ -346,7 +371,7 @@ async function shadowApi(req, res, parts) {
     if (!javaEv?.data?.source) throw Object.assign(new Error('that run has no Java translation'), { status: 400 });
     const dir = sampleDir(source.sample);
     const { spec, cobolSource } = core.loadSample(dir);
-    const count = Math.max(1, Math.min(500, Number(body.count) || 200));
+    const count = Math.max(1, Math.min(deploy.LIMITS.shadowMax, Number(body.count) || 200));
     const seed = Number.isFinite(Number(body.seed)) && body.seed !== '' && body.seed != null ? Number(body.seed) >>> 0 : 2026;
     const promoted = shadow.loadPromoted(GENERATED, source.sample);
     const synthetic = shadow.synthesize(spec, analyze(cobolSource), { count, seed });
@@ -399,18 +424,36 @@ function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
-    if (url.pathname.startsWith('/api/')) await api(req, res, url);
+    if (url.pathname === '/healthz') return send(res, 200, { ok: true, uptime: Math.round(process.uptime()) });
+    if (url.pathname.startsWith('/api/')) {
+      deploy.guard(req, { jobs });
+      await api(req, res, url);
+    }
     else if (req.method === 'GET') serveStatic(req, res, url);
     else send(res, 405, { error: 'method not allowed' });
   } catch (e) {
+    if (!res.headersSent && e.retryAfter) res.setHeader('Retry-After', String(e.retryAfter));
     if (!res.headersSent) send(res, e.status || 500, { error: e.message });
     else res.end();
   }
 });
 
 if (require.main === module) {
-  server.listen(PORT, () => {
-    console.log(`LegacyLift running at http://localhost:${PORT}  (app: http://localhost:${PORT}/app)`);
+  const seeded = deploy.seedReplays(ROOT);
+  if (seeded.length) console.log(`saved Gemini runs restored for: ${seeded.join(', ')}`);
+  if (deploy.PUBLIC) {
+    server.requestTimeout = 30000;
+    server.headersTimeout = 15000;
+  }
+  const host = process.env.HOST || (deploy.PUBLIC ? '0.0.0.0' : undefined);
+  server.listen(PORT, host, () => {
+    console.log(`LegacyLift running at http://localhost:${PORT}  (app: http://localhost:${PORT}/app)${deploy.PUBLIC ? ' [public demo mode]' : ''}`);
+    deploy.prewarm({
+      ids: sampleIds(),
+      dirFor: (id) => path.join(SAMPLES, id),
+      latestRun,
+      convert: (dir) => core.convertAsync(dir, { fix: true, generate: deploy.trackedGenerate(gemini) }),
+    }).catch((e) => console.log(`prewarm stopped: ${e.message}`));
   });
 }
 
