@@ -1,0 +1,210 @@
+{
+  "program": "INTCALC",
+  "runId": "2026-12-12T08-55-56-008Z",
+  "verified": true,
+  "attempts": [
+    {
+      "label": "round0-attempt0",
+      "round": 0,
+      "attempt": 0,
+      "model": "gemini-3.8-flash",
+      "compiled": true,
+      "compileLog": null,
+      "summary": {
+        "total": 10,
+        "passed": 10,
+        "failed": 0,
+        "unverified": 0
+      }
+    }
+  ],
+  "report": {
+    "program": "INTCALC",
+    "outputs": [
+      "interest"
+    ],
+    "compile": {
+      "cobol": "ok",
+      "java": "ok"
+    },
+    "cases": [
+      {
+        "id": "T-01",
+        "input": [
+          "50000.00",
+          "0.035"
+        ],
+        "note": "",
+        "cobol": [
+          "1750.00"
+        ],
+        "java": [
+          "1750.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-02",
+        "input": [
+          "100000.00",
+          "0.035"
+        ],
+        "note": "boundary: equal to threshold",
+        "cobol": [
+          "3500.00"
+        ],
+        "java": [
+          "3500.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-03",
+        "input": [
+          "100000.01",
+          "0.035"
+        ],
+        "note": "boundary: just above threshold",
+        "cobol": [
+          "3675.00"
+        ],
+        "java": [
+          "3675.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-04",
+        "input": [
+          "99999.99",
+          "0.035"
+        ],
+        "note": "boundary: just below threshold",
+        "cobol": [
+          "3499.99"
+        ],
+        "java": [
+          "3499.99"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-05",
+        "input": [
+          "250000.00",
+          "0.035"
+        ],
+        "note": "",
+        "cobol": [
+          "9187.50"
+        ],
+        "java": [
+          "9187.50"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-06",
+        "input": [
+          "0.00",
+          "0.035"
+        ],
+        "note": "zero balance",
+        "cobol": [
+          "0.00"
+        ],
+        "java": [
+          "0.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-07",
+        "input": [
+          "12345.67",
+          "0.0275"
+        ],
+        "note": "truncation vs rounding",
+        "cobol": [
+          "339.50"
+        ],
+        "java": [
+          "339.50"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-08",
+        "input": [
+          "999999999.99",
+          "0.05"
+        ],
+        "note": "max balance for PIC 9(9)V99",
+        "cobol": [
+          "52499999.99"
+        ],
+        "java": [
+          "52499999.99"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-09",
+        "input": [
+          "1.00",
+          "0.000001"
+        ],
+        "note": "result below one cent",
+        "cobol": [
+          "0.00"
+        ],
+        "java": [
+          "0.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-10",
+        "input": [
+          "150000.55",
+          "0.0425"
+        ],
+        "note": "",
+        "cobol": [
+          "6693.77"
+        ],
+        "java": [
+          "6693.77"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      }
+    ],
+    "summary": {
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "unverified": 0
+    }
+  },
+  "javaSource": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.Scanner;\n\npublic class Main {\n\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n\n        if (!scanner.hasNextLine()) {\n            return;\n        }\n        String balanceStr = scanner.nextLine().trim();\n\n        if (!scanner.hasNextLine()) {\n            return;\n        }\n        String rateStr = scanner.nextLine().trim();\n\n        BigDecimal balance = new BigDecimal(balanceStr);\n        BigDecimal rate = new BigDecimal(rateStr);\n\n        BigDecimal interest = calculateInterest(balance, rate);\n\n        System.out.println(interest.toPlainString());\n    }\n\n    /**\n     * Calculates tiered interest based on account balance and rate.\n     * Balances strictly over 100,000 receive a 5% bonus on the interest.\n     * The result is truncated to two decimal places.\n     */\n    public static BigDecimal calculateInterest(BigDecimal balance, BigDecimal rate) {\n        BigDecimal balancePic = balance.setScale(2, RoundingMode.DOWN);\n        BigDecimal ratePic = rate.setScale(6, RoundingMode.DOWN);\n\n        BigDecimal interest;\n        if (balancePic.compareTo(new BigDecimal(\"100000\")) > 0) {\n            interest = balancePic.multiply(ratePic).multiply(new BigDecimal(\"1.05\"));\n        } else {\n            interest = balancePic.multiply(ratePic);\n        }\n\n        return interest.setScale(2, RoundingMode.DOWN);\n    }\n}\n"
+}
