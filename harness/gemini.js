@@ -45,7 +45,7 @@ async function generate(messages, { system } = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = data.error ? `${data.error.code} ${data.error.status}: ${data.error.message}` : `HTTP ${res.status}`;
-    throw new Error(`Gemini request failed (${model}): ${msg}`);
+    throw Object.assign(new Error(`Gemini request failed (${model}): ${msg}`), { geminiStatus: res.status });
   }
   const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
   if (!text) throw new Error(`Gemini returned no text (finishReason: ${data.candidates?.[0]?.finishReason || 'unknown'})`);

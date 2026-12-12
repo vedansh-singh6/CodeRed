@@ -50,11 +50,13 @@ async function loadHealth() {
     $('health').innerHTML = [
       chip(h.cobc.ok, 'GnuCOBOL', h.cobc.version),
       chip(h.javac.ok && h.java.ok, 'Java', h.javac.version),
-      chip(h.gemini.ok, h.gemini.ok ? `Gemini · ${h.gemini.model}` : 'Gemini key missing', h.gemini.ok ? 'GEMINI_API_KEY is set' : 'Set GEMINI_API_KEY and restart the server'),
+      chip(h.gemini.ok, h.gemini.ok ? `Gemini · ${h.gemini.model}` : h.gemini.publicDemo ? 'Gemini · replay mode' : 'Gemini key missing', h.gemini.ok ? 'GEMINI_API_KEY is set' : h.gemini.publicDemo ? h.gemini.message : 'Set GEMINI_API_KEY and restart the server'),
     ].join('');
   } catch (e) {
     $('health').innerHTML = `<span class="chip bad">Server not reachable</span>`;
   }
+  // Public demo without a usable key: say so once, before any run.
+  if (state.health?.gemini?.publicDemo && !state.health.gemini.ok && !state.run && !$('run-msg').textContent) setMsg('run-msg', state.health.gemini.message);
   updateButtons();
 }
 
@@ -184,11 +186,12 @@ function resetRun() {
   $('attempts').innerHTML = '';
   $('log').textContent = '';
   $('btn-report').disabled = $('btn-json').disabled = $('btn-approve').disabled = true;
-  setMsg('run-msg', '');
+  setMsg('run-msg', state.health?.gemini?.publicDemo && !state.health.gemini.ok ? state.health.gemini.message : '');
   setMsg('approve-msg', '');
   document.dispatchEvent(new CustomEvent('ll:reset'));
 }
 function setMsg(id, text, kind) {
+  if (id === 'run-msg' && text && kind !== 'err' && state.run?.fallback) text = `${state.run.fallback} ${text}`;
   $(id).textContent = text;
   $(id).className = `run-msg${kind ? ' ' + kind : ''}`;
 }
@@ -197,7 +200,7 @@ function updateButtons() {
   const s = state.sample;
   const geminiOk = state.health?.gemini?.ok;
   $('btn-convert').disabled = running || !s || !geminiOk;
-  $('btn-convert').title = geminiOk ? 'Gemini writes the Java, then both programs run on every test case' : 'Set GEMINI_API_KEY and restart the server to enable live conversion';
+  $('btn-convert').title = geminiOk ? 'Gemini writes the Java, then both programs run on every test case' : state.health?.gemini?.publicDemo ? state.health.gemini.message : 'Set GEMINI_API_KEY and restart the server to enable live conversion';
   $('btn-replay').disabled = running || !s?.lastGeminiRun;
   $('btn-reference').disabled = running || !s;
   $('btn-buggy').hidden = !s?.hasBuggy;
@@ -317,6 +320,7 @@ function onEvent(type, ev) {
       break;
     case 'replay':
       if (d.attempts?.length) renderAttempts(d.attempts, true);
+      if (d.fallback) { run.fallback = d.fallback; setStep('convert', 'skip'); setStep('correct', 'skip'); log(d.fallback); }
       log(`replaying saved run ${d.runId}`);
       break;
     case 'done':
