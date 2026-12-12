@@ -42,9 +42,13 @@ function renderCode(el, source, lang) {
 }
 
 // ---------- health ----------
+// Free hosting sleeps when idle: while the server is slow or not answering yet, say so and keep trying.
+const WAKING = '<span class="chip" title="The free hosting sleeps when idle and wakes on the first visit">Server waking up · first load can take up to a minute</span>';
+let healthTries = 0;
 async function loadHealth() {
+  const slow = setTimeout(() => { if (!state.health) $('health').innerHTML = WAKING; }, 2000);
   try {
-    const h = await api('/api/health');
+    const h = await api('/api/health').finally(() => clearTimeout(slow));
     state.health = h;
     const chip = (ok, label, title) => `<span class="chip ${ok ? 'ok' : 'bad'}" title="${esc(title)}">${esc(label)}</span>`;
     $('health').innerHTML = [
@@ -53,6 +57,11 @@ async function loadHealth() {
       chip(h.gemini.ok, h.gemini.ok ? `Gemini · ${h.gemini.model}` : h.gemini.publicDemo ? 'Gemini · replay mode' : 'Gemini key missing', h.gemini.ok ? 'GEMINI_API_KEY is set' : h.gemini.publicDemo ? h.gemini.message : 'Set GEMINI_API_KEY and restart the server'),
     ].join('');
   } catch (e) {
+    if (!state.health && ++healthTries <= 12) {
+      $('health').innerHTML = WAKING;
+      setTimeout(() => { loadHealth(); if (!state.samples.length) loadSamples(); }, 5000);
+      return;
+    }
     $('health').innerHTML = `<span class="chip bad">Server not reachable</span>`;
   }
   // Public demo without a usable key: say so once, before any run.
