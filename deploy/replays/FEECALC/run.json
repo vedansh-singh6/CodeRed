@@ -1,0 +1,200 @@
+{
+  "program": "FEECALC",
+  "runId": "2026-12-12T08-52-51-528Z",
+  "verified": true,
+  "attempts": [
+    {
+      "label": "round0-attempt0",
+      "round": 0,
+      "attempt": 0,
+      "model": "gemini-3.8-flash",
+      "compiled": true,
+      "compileLog": null,
+      "summary": {
+        "total": 10,
+        "passed": 10,
+        "failed": 0,
+        "unverified": 0
+      }
+    }
+  ],
+  "report": {
+    "program": "FEECALC",
+    "outputs": [
+      "fee"
+    ],
+    "compile": {
+      "cobol": "ok",
+      "java": "ok"
+    },
+    "cases": [
+      {
+        "id": "T-01",
+        "input": [
+          "0.00"
+        ],
+        "note": "",
+        "cobol": [
+          "15.00"
+        ],
+        "java": [
+          "15.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-02",
+        "input": [
+          "999.99"
+        ],
+        "note": "boundary: just below 1000",
+        "cobol": [
+          "15.00"
+        ],
+        "java": [
+          "15.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-03",
+        "input": [
+          "1000.00"
+        ],
+        "note": "boundary: equal to 1000",
+        "cobol": [
+          "12.00"
+        ],
+        "java": [
+          "12.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-04",
+        "input": [
+          "1234.56"
+        ],
+        "note": "rounding: 14.81472",
+        "cobol": [
+          "14.81"
+        ],
+        "java": [
+          "14.81"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-05",
+        "input": [
+          "1041.25"
+        ],
+        "note": "rounding: exact half 12.495",
+        "cobol": [
+          "12.50"
+        ],
+        "java": [
+          "12.50"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-06",
+        "input": [
+          "49999.99"
+        ],
+        "note": "boundary: just below 50000",
+        "cobol": [
+          "600.00"
+        ],
+        "java": [
+          "600.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-07",
+        "input": [
+          "50000.00"
+        ],
+        "note": "boundary: equal to 50000",
+        "cobol": [
+          "400.00"
+        ],
+        "java": [
+          "400.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-08",
+        "input": [
+          "62500.00"
+        ],
+        "note": "boundary: fee exactly at cap",
+        "cobol": [
+          "500.00"
+        ],
+        "java": [
+          "500.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-09",
+        "input": [
+          "62500.01"
+        ],
+        "note": "boundary: fee just over cap",
+        "cobol": [
+          "500.00"
+        ],
+        "java": [
+          "500.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-10",
+        "input": [
+          "1000000.00"
+        ],
+        "note": "capped",
+        "cobol": [
+          "500.00"
+        ],
+        "java": [
+          "500.00"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      }
+    ],
+    "summary": {
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "unverified": 0
+    }
+  },
+  "javaSource": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        while (scanner.hasNextLine()) {\n            String line = scanner.nextLine().trim();\n            if (line.isEmpty()) {\n                continue;\n            }\n            BigDecimal amount = new BigDecimal(line);\n            BigDecimal fee = calculateFee(amount);\n            System.out.println(fee.toPlainString());\n            break;\n        }\n    }\n\n    public static BigDecimal calculateFee(BigDecimal amount) {\n        if (amount.scale() > 2) {\n            amount = amount.setScale(2, RoundingMode.DOWN);\n        }\n\n        BigDecimal thousand = new BigDecimal(\"1000\");\n        BigDecimal fiftyThousand = new BigDecimal(\"50000\");\n        BigDecimal fee;\n\n        if (amount.compareTo(thousand) < 0) {\n            fee = new BigDecimal(\"15.00\");\n        } else if (amount.compareTo(fiftyThousand) < 0) {\n            fee = amount.multiply(new BigDecimal(\"0.012\")).setScale(2, RoundingMode.HALF_UP);\n        } else {\n            fee = amount.multiply(new BigDecimal(\"0.008\")).setScale(2, RoundingMode.HALF_UP);\n            if (fee.compareTo(new BigDecimal(\"500\")) > 0) {\n                fee = new BigDecimal(\"500.00\");\n            }\n        }\n\n        return fee.setScale(2, RoundingMode.HALF_UP);\n    }\n}\n"
+}

@@ -1,0 +1,272 @@
+{
+  "program": "LOANSCHD",
+  "runId": "2026-12-12T09-03-12-459Z",
+  "verified": true,
+  "attempts": [
+    {
+      "label": "round0-attempt0",
+      "round": 0,
+      "attempt": 0,
+      "model": "gemini-3.8-flash",
+      "compiled": true,
+      "compileLog": null,
+      "summary": {
+        "total": 10,
+        "passed": 10,
+        "failed": 0,
+        "unverified": 0
+      }
+    }
+  ],
+  "report": {
+    "program": "LOANSCHD",
+    "outputs": [
+      "total_interest",
+      "balance_due",
+      "months_run"
+    ],
+    "compile": {
+      "cobol": "ok",
+      "java": "ok"
+    },
+    "cases": [
+      {
+        "id": "T-01",
+        "input": [
+          "10000.00",
+          "6.00",
+          "500.00",
+          "6"
+        ],
+        "note": "exact monthly rate, no discount",
+        "cobol": [
+          "266.03",
+          "7266.03",
+          "006"
+        ],
+        "java": [
+          "266.03",
+          "7266.03",
+          "6"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-02",
+        "input": [
+          "10000.00",
+          "8.25",
+          "500.00",
+          "6"
+        ],
+        "note": "monthly rate 0.006875 truncated to 0.00687",
+        "cobol": [
+          "367.35",
+          "7367.35",
+          "006"
+        ],
+        "java": [
+          "367.35",
+          "7367.35",
+          "6"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-03",
+        "input": [
+          "10000.00",
+          "6.00",
+          "500.00",
+          "12"
+        ],
+        "note": "boundary: month 12 has no discount",
+        "cobol": [
+          "449.00",
+          "4449.00",
+          "012"
+        ],
+        "java": [
+          "449.00",
+          "4449.00",
+          "12"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-04",
+        "input": [
+          "10100.00",
+          "6.00",
+          "300.00",
+          "13"
+        ],
+        "note": "boundary: month 13 gets the 10% discount, truncated not rounded",
+        "cobol": [
+          "553.87",
+          "6753.87",
+          "013"
+        ],
+        "java": [
+          "553.87",
+          "6753.87",
+          "13"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-05",
+        "input": [
+          "25000.00",
+          "9.99",
+          "600.00",
+          "36"
+        ],
+        "note": "both discount tiers, truncated rate",
+        "cobol": [
+          "4718.15",
+          "8118.15",
+          "036"
+        ],
+        "java": [
+          "4718.15",
+          "8118.15",
+          "36"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-06",
+        "input": [
+          "1000.00",
+          "12.00",
+          "400.00",
+          "12"
+        ],
+        "note": "paid off early, overpayment shown unsigned",
+        "cobol": [
+          "18.26",
+          "181.74",
+          "003"
+        ],
+        "java": [
+          "18.26",
+          "181.74",
+          "3"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-07",
+        "input": [
+          "0.00",
+          "7.50",
+          "100.00",
+          "12"
+        ],
+        "note": "zero balance: loop never runs",
+        "cobol": [
+          "0.00",
+          "0.00",
+          "000"
+        ],
+        "java": [
+          "0.00",
+          "0.00",
+          "0"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-08",
+        "input": [
+          "50000.00",
+          "7.35",
+          "450.00",
+          "60"
+        ],
+        "note": "long schedule, truncation drift",
+        "cobol": [
+          "13591.41",
+          "36591.41",
+          "060"
+        ],
+        "java": [
+          "13591.41",
+          "36591.41",
+          "60"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-09",
+        "input": [
+          "5000.00",
+          "0.00",
+          "250.00",
+          "24"
+        ],
+        "note": "zero rate",
+        "cobol": [
+          "0.00",
+          "0.00",
+          "020"
+        ],
+        "java": [
+          "0.00",
+          "0.00",
+          "20"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      },
+      {
+        "id": "T-10",
+        "input": [
+          "9999999.99",
+          "11.11",
+          "100000.00",
+          "30"
+        ],
+        "note": "max principal for PIC S9(7)V99",
+        "cobol": [
+          "2484593.15",
+          "9484593.14",
+          "030"
+        ],
+        "java": [
+          "2484593.15",
+          "9484593.14",
+          "30"
+        ],
+        "result": "PASS",
+        "reason": "",
+        "diffs": []
+      }
+    ],
+    "summary": {
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "unverified": 0
+    }
+  },
+  "javaSource": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.Scanner;\n\npublic class Main {\n\n    public record ScheduleResult(BigDecimal totalInterest, BigDecimal balanceDue, int monthsRun) {}\n\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        if (!scanner.hasNext()) {\n            return;\n        }\n\n        BigDecimal principal = new BigDecimal(scanner.next());\n        BigDecimal annualRate = new BigDecimal(scanner.next());\n        BigDecimal payment = new BigDecimal(scanner.next());\n        int months = scanner.nextInt();\n\n        ScheduleResult result = calculateLoanSchedule(principal, annualRate, payment, months);\n\n        System.out.println(result.totalInterest().setScale(2, RoundingMode.HALF_UP).toPlainString());\n        System.out.println(result.balanceDue().setScale(2, RoundingMode.HALF_UP).toPlainString());\n        System.out.println(result.monthsRun());\n    }\n\n    /**\n     * Calculates the loan schedule matching the COBOL LOANSCHD business logic:\n     * - Monthly interest rate is truncated to 5 decimal places.\n     * - Monthly interest is rounded to 2 decimal places.\n     * - Loyalty discounts truncate to 2 decimal places.\n     * - Schedule terminates early if balance is paid off (<= 0).\n     * - Unsigned balance due drops any negative sign on overpayment.\n     */\n    public static ScheduleResult calculateLoanSchedule(\n            BigDecimal principal,\n            BigDecimal annualRate,\n            BigDecimal monthlyPayment,\n            int maxMonths) {\n\n        BigDecimal balance = principal.setScale(2, RoundingMode.DOWN);\n        BigDecimal rate = annualRate.setScale(2, RoundingMode.DOWN);\n        BigDecimal payment = monthlyPayment.setScale(2, RoundingMode.DOWN);\n\n        BigDecimal monthlyRate = rate.divide(BigDecimal.valueOf(1200), 5, RoundingMode.DOWN);\n\n        BigDecimal totalInterest = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);\n        int monthsRun = 0;\n\n        for (int month = 1; month <= maxMonths && balance.compareTo(BigDecimal.ZERO) > 0; month++) {\n            BigDecimal interest = balance.multiply(monthlyRate).setScale(2, RoundingMode.HALF_UP);\n\n            if (month > 24) {\n                interest = interest.multiply(new BigDecimal(\"0.75\")).setScale(2, RoundingMode.DOWN);\n            } else if (month > 12) {\n                interest = interest.multiply(new BigDecimal(\"0.90\")).setScale(2, RoundingMode.DOWN);\n            }\n\n            totalInterest = totalInterest.add(interest);\n            balance = balance.add(interest).subtract(payment);\n            monthsRun++;\n        }\n\n        BigDecimal balanceDue = balance.abs().setScale(2, RoundingMode.DOWN);\n\n        return new ScheduleResult(totalInterest, balanceDue, monthsRun);\n    }\n}\n"
+}
